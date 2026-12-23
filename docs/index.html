@@ -727,6 +727,32 @@
         text-align: center;
       }
 
+      .plans {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+        gap: 1.25rem;
+        max-width: 54rem;
+        margin: auto;
+      }
+      .plans .price-card { width: 100%; max-width: none; }
+      .plans .pro { border-color: var(--accent); }
+      .pro .label { color: #68bfff; }
+      .pro .rates {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: .35rem 1.1rem;
+        font-size: 1.23rem;
+        margin: 1.1rem 0;
+        font-variant-numeric: tabular-nums;
+      }
+      .plans .price-note, .plans .label { color: var(--ink-soft); }
+      .get .support { color: var(--ink-soft); margin: 1.65rem 0 0; }
+      .support a { color: inherit; text-underline-offset: .2em; }
+      @media (max-width: 560px) {
+        .brand { flex-shrink: 0; }
+        .nav-right a:not([href="#get"]) { display: none; }
+      }
       .price-card {
         max-width: 26rem;
         margin: 0 auto;
@@ -861,7 +887,7 @@
         <div class="nav-right">
           <a href="#features" data-i18n="nav_features">Features</a>
           <a href="#privacy" data-i18n="nav_privacy">Privacy</a>
-          <a href="#get" data-i18n="nav_get">Get it</a>
+          <a href="#get" data-i18n="nav_get">Pricing</a>
           <a
             href="https://github.com/robinv8/x-history"
             target="_blank"
@@ -894,9 +920,7 @@
             >See how it works</a
           >
         </div>
-        <p class="hero-meta" data-i18n="hero_meta">
-          Chrome &amp; Edge · Free &amp; open source · MIT · Local only
-        </p>
+        <p class="hero-meta" data-i18n="hero_meta">Chrome &amp; Edge · Open source · Local by default</p>
 
         <div class="stage" aria-label="Product preview">
           <div class="stage-frame">
@@ -1013,11 +1037,7 @@
             <article class="feature">
               <div class="feature-copy">
                 <h3 data-i18n="f1_t">Your history, on your computer</h3>
-                <p data-i18n="f1_d">
-                  Nothing is stored on our servers. Entries live in
-                  chrome.storage.local on your machine — yours to keep, search,
-                  or clear.
-                </p>
+                <p data-i18n="f1_d">Keep, search and clear your local history in this browser. The free extension stores your records on this device.</p>
               </div>
               <div class="feature-card soft-green">
                 <div class="mini-files">
@@ -1153,11 +1173,8 @@
           </div>
           <div class="principles">
             <div class="principle">
-              <h3 data-i18n="p1_t">Nothing synced to our servers</h3>
-              <p data-i18n="p1_d">
-                There’s no mystery cloud. History lives in your browser profile
-                on this computer.
-              </p>
+              <h3 data-i18n="p1_t">Cloud sync is optional</h3>
+              <p data-i18n="p1_d">Local history stays in your browser. With Pro, you choose which X accounts to sync on each device.</p>
             </div>
             <div class="principle">
               <h3 data-i18n="p2_t">No analytics SDK</h3>
@@ -1180,40 +1197,48 @@
       <section class="get" id="get">
         <div class="wrap">
           <div class="section-intro">
-            <h2 data-i18n="get_title">Get X History</h2>
-            <p data-i18n="get_intro">
-              Free forever for the core local history. Open source if you want
-              to read every line.
-            </p>
+            <h2 data-i18n="get_title">Plans and pricing</h2>
+            <p data-i18n="get_intro">Local history is free. Pro adds backup and sync across devices.</p>
           </div>
-          <div class="price-card">
-            <p class="label" data-i18n="price_label">Chrome extension</p>
-            <p class="amount" data-i18n="price_amount">Free</p>
-            <p class="detail" data-i18n="price_detail">
-              MIT license · load from the store or the repo
-            </p>
-            <div class="cta-row" style="justify-content: center">
-              <a
-                class="btn btn-primary"
-                href="https://chromewebstore.google.com/detail/jijknbffmnjebeklhmmfldhgkefgcdoo"
-                id="storeCta2"
-                data-i18n="cta_primary"
-                >Get X History</a
-              >
-              <a
-                class="btn btn-soft"
-                href="https://github.com/robinv8/x-history"
-                target="_blank"
-                rel="noopener"
-                data-i18n="cta_github"
-                >View source</a
-              >
+          <div class="plans" id="pricing">
+            <div class="price-card">
+              <p class="label" data-i18n="price_label">X History</p>
+              <p class="amount" data-i18n="price_amount">Free</p>
+              <p class="detail" data-i18n="price_detail">Save and search posts on this device. No separate account required.</p>
+              <div class="cta-row" style="justify-content: center">
+                <a
+                  class="btn btn-primary"
+                  href="https://chromewebstore.google.com/detail/jijknbffmnjebeklhmmfldhgkefgcdoo"
+                  id="storeCta2"
+                  data-i18n="cta_primary"
+                  >Get X History</a
+                >
+                <a
+                  class="btn btn-soft"
+                  href="https://github.com/robinv8/x-history"
+                  target="_blank"
+                  rel="noopener"
+                  data-i18n="cta_github"
+                  >View source</a
+                >
+              </div>
+              <p class="price-note" data-i18n="price_note">Available now on the Chrome Web Store.</p>
             </div>
-            <p class="price-note" data-i18n="price_note">
-              Prefer unpacked install? Clone the repo and load the folder in
-              chrome://extensions.
-            </p>
+            <div class="price-card pro">
+              <p class="label" data-i18n="pro_label">X History Pro · Coming soon</p>
+              <div class="rates">
+                <strong data-i18n="pro_month">US$1.99 / month</strong>
+                <strong data-i18n="pro_year">US$11.99 / year</strong>
+              </div>
+              <p class="detail" data-i18n="pro_detail">Back up posts and restore them on another device. One subscription covers multiple X accounts with separate histories.</p>
+              <p class="price-note" data-i18n="pro_billing">Prices exclude applicable taxes. Creem renews your plan monthly or yearly. Cancel in Pro settings to stop renewal and keep access through the paid period.</p>
+            </div>
           </div>
+          <p class="support">
+            <a href="terms.html" data-i18n="terms_link">Terms of Service</a> ·
+            <span data-i18n="help_label">Support</span>
+            <a href="mailto:hello@robinren.me">hello@robinren.me</a>
+          </p>
         </div>
       </section>
 
@@ -1221,7 +1246,7 @@
         <div class="wrap">
           <div class="section-intro">
             <h2 data-i18n="faq_title">Questions</h2>
-            <p data-i18n="faq_intro">Short answers. No subscription fine print.</p>
+            <p data-i18n="faq_intro">How X History works</p>
           </div>
           <div class="faq">
             <details>
@@ -1281,6 +1306,8 @@
           >X History — not affiliated with X Corp.</span
         >
         <span>
+          <a href="mailto:hello@robinren.me">hello@robinren.me</a> ·
+          <a href="terms.html" data-i18n="terms_link">Terms of Service</a> ·
           <a href="privacy.html" data-i18n="footer_privacy">Privacy</a>
           ·
           <a
@@ -1305,13 +1332,13 @@
         en: {
           nav_features: "Features",
           nav_privacy: "Privacy",
-          nav_get: "Get it",
+          nav_get: "Pricing",
           hero_title: "A private history for X that stays yours",
           hero_lede:
             "X History is a local-first Chrome extension: posts you open, like, repost, reply to, or carefully read land in a sidebar Local History — on your device, searchable later. Separate from X’s History tab. Nothing uploaded by default.",
           cta_primary: "Get X History",
           cta_secondary: "See how it works",
-          hero_meta: "Chrome & Edge · Free & open source · MIT · Local only",
+          hero_meta: "Chrome & Edge · Open source · Local by default",
           mock_home: "Home",
           mock_hist: "Local History",
           mock_explore: "Explore",
@@ -1337,8 +1364,7 @@
           feat_intro:
             "Built for how people actually use X — mostly in the timeline, with a few posts that deserve a second look.",
           f1_t: "Your history, on your computer",
-          f1_d:
-            "Nothing is stored on our servers. Entries live in chrome.storage.local on your machine — yours to keep, search, or clear.",
+          f1_d: "Keep, search and clear your local history in this browser. The free extension stores your records on this device.",
           files_name: "Local store",
           files_size: "Size",
           f2_t: "More than “opened tabs”",
@@ -1359,26 +1385,23 @@
           priv_intro:
             "Built because “save for later” and browser history aren’t the same as a calm list of posts you actually engaged with — kept private by default.",
           priv_link: "Read the privacy policy",
-          p1_t: "Nothing synced to our servers",
-          p1_d:
-            "There’s no mystery cloud. History lives in your browser profile on this computer.",
+          p1_t: "Cloud sync is optional",
+          p1_d: "Local history stays in your browser. With Pro, you choose which X accounts to sync on each device.",
           p2_t: "No analytics SDK",
           p2_d:
             "The extension doesn’t ship trackers or ad beacons. It only runs on x.com and twitter.com.",
           p3_t: "You’re in charge",
           p3_d:
             "Delete one item or clear everything anytime. Uninstall removes local data with the extension.",
-          get_title: "Get X History",
-          get_intro:
-            "Free forever for the core local history. Open source if you want to read every line.",
-          price_label: "Chrome extension",
+          get_title: "Plans and pricing",
+          get_intro: "Local history is free. Pro adds backup and sync across devices.",
+          price_label: "X History",
           price_amount: "Free",
-          price_detail: "MIT license · load from the store or the repo",
+          price_detail: "Save and search posts on this device. No separate account required.",
           cta_github: "View source",
-          price_note:
-            "Prefer unpacked install? Clone the repo and load the folder in chrome://extensions.",
+          price_note: "Available now on the Chrome Web Store.",
           faq_title: "Questions",
-          faq_intro: "Short answers. No subscription fine print.",
+          faq_intro: "How X History works",
           q1: "What gets saved?",
           a1: "Posts you open, like, repost, reply to, or bookmark — plus careful timeline reads after stable focus (~3s). Not every post you scroll past.",
           q2: "Does it use the X API?",
@@ -1393,18 +1416,25 @@
           a6: "No. X’s History is bookmarks, likes, videos, and articles on your account. This extension is a local browse history of posts you opened or engaged with — stored on this device.",
           footer: "X History — not affiliated with X Corp.",
           footer_privacy: "Privacy",
+          pro_label: "X History Pro · Coming soon",
+          pro_month: "US$1.99 / month",
+          pro_year: "US$11.99 / year",
+          pro_detail: "Back up posts and restore them on another device. One subscription covers multiple X accounts with separate histories.",
+          pro_billing: "Prices exclude applicable taxes. Creem renews your plan monthly or yearly. Cancel in Pro settings to stop renewal and keep access through the paid period.",
+          terms_link: "Terms of Service",
+          help_label: "Support",
           lang_btn: "中文",
         },
         zh: {
           nav_features: "功能",
           nav_privacy: "隐私",
-          nav_get: "获取",
+          nav_get: "定价",
           hero_title: "给 X 的私人历史，留在你自己这边",
           hero_lede:
             "X History 是 local-first 的 Chrome 扩展：你打开、点赞、转发、回复或认真读过的帖，会出现在侧栏「本地历史」里——存在本机，稍后可搜。和 X 自带的 History 不是一回事。默认不上云。",
           cta_primary: "获取 X History",
           cta_secondary: "看看怎么用",
-          hero_meta: "Chrome 与 Edge · 免费开源 · MIT · 仅本机",
+          hero_meta: "Chrome 与 Edge · 开源 · 默认保存在本机",
           mock_home: "首页",
           mock_hist: "本地历史",
           mock_explore: "探索",
@@ -1430,8 +1460,7 @@
           feat_intro:
             "按真实刷帖习惯设计——多半时间在时间线，只有少数帖值得再看一眼。",
           f1_t: "历史在你自己的电脑上",
-          f1_d:
-            "我们不在服务器存你的记录。条目在本机 chrome.storage.local——可搜、可留、可清空。",
+          f1_d: "免费版把记录保存在这台设备的浏览器中，你随时可以搜索或清空。",
           files_name: "本地存储",
           files_size: "大小",
           f2_t: "不只是「打开过的标签」",
@@ -1451,22 +1480,21 @@
           priv_intro:
             "「稍后再看」和浏览器历史，都不是一份安静的、你真正互动过的帖列表——默认就该私密。",
           priv_link: "阅读隐私政策",
-          p1_t: "不同步到我们的服务器",
-          p1_d: "没有神秘云端。历史就在你这台电脑的浏览器配置里。",
+          p1_t: "云同步由你选择",
+          p1_d: "本地历史保存在浏览器中。使用 Pro 时，你可以在每台设备上分别选择要同步的 X 账号。",
           p2_t: "没有统计 SDK",
           p2_d: "扩展不带追踪或广告脚本。只在 x.com / twitter.com 运行。",
           p3_t: "你说了算",
           p3_d: "随时可删单条或全部清空。卸载扩展会一并带走本地数据。",
-          get_title: "获取 X History",
-          get_intro: "核心本地历史永久免费。想读每一行代码也可以，开源的。",
-          price_label: "Chrome 扩展",
+          get_title: "版本与定价",
+          get_intro: "本地历史永久免费。Pro 提供云端备份与跨设备同步。",
+          price_label: "X History",
           price_amount: "免费",
-          price_detail: "MIT 协议 · 商店或仓库均可安装",
+          price_detail: "在本机保存和搜索帖子，无需另行注册。",
           cta_github: "查看源码",
-          price_note:
-            "更想手动装？克隆仓库，在 chrome://extensions 加载目录即可。",
+          price_note: "已在 Chrome 应用商店上线。",
           faq_title: "常见问题",
-          faq_intro: "短答。没有订阅条款。",
+          faq_intro: "了解 X History 的使用方式",
           q1: "会保存什么？",
           a1: "你打开、点赞、转发、回复或加书签的帖，以及焦点稳定约 3 秒后的认真阅读。不是滑过的每一条。",
           q2: "会调用 X API 吗？",
@@ -1481,6 +1509,13 @@
           a6: "不一样。X 的 History 是账号里的书签、点赞、视频和文章。这个扩展记录的是你在这台设备上打开或互动过的帖，数据留在本机。",
           footer: "X History — 与 X Corp. 无关联。",
           footer_privacy: "隐私",
+          pro_label: "X History Pro · 即将推出",
+          pro_month: "US$1.99 / 月",
+          pro_year: "US$11.99 / 年",
+          pro_detail: "备份帖子，换设备后恢复。一份订阅支持多个 X 账号，各账号的历史分开保存。",
+          pro_billing: "价格未含适用税费。Creem 按月或按年自动续费。在 Pro 设置中取消续费，权益保留至已付周期结束。",
+          terms_link: "服务条款",
+          help_label: "客服邮箱",
           lang_btn: "EN",
         },
       };
