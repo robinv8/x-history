@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="100%" height="100%" fill="#1c1c19">
+  <style>
+    .paper { --focus: translate(-36px, 41px); }
+    .glass { --focus: translate(24px, -23px); }
+    /* In lens space the post moves by paper travel minus glass travel. */
+    .detail { --focus: translate(-60px, 64px); }
+    .arm {
+      transform-origin: 255px 244px;
+      --focus: scaleX(1.2424) skewY(-13.08deg);
+    }
+    .pupils { --focus: translate(5px, -7.5px); }
+    .paper, .glass, .detail, .arm, .pupils { transform: var(--focus); }
+    @media (prefers-reduced-motion: no-preference) {
+      .paper, .glass, .detail, .arm, .pupils { animation: focus 4.6s ease-in-out infinite; }
+      .flight { animation: leap 2.6s ease-in-out infinite; }
+      .shadow { transform-origin: 280px 391px; animation: recede 2.6s ease-in-out infinite; }
+      .tail { transform-origin: 151px 288px; animation: sway 2.6s .16s ease-in-out infinite; }
+      .scarf { transform-origin: 204px 228px; animation: ripple 1.3s .08s ease-in-out infinite; }
+      .eyes { transform-origin: 266px 150px; animation: blink 4.6s ease-in-out infinite; }
+      .paused * { animation-play-state: paused !important; }
+    }
+    @keyframes focus {
+      0%, 10%, 100% { transform: none; }
+      42%, 66% { transform: var(--focus); }
+    }
+    @keyframes leap { 50% { transform: translate(5px, -11px); } }
+    @keyframes recede { 50% { transform: scale(.86, .84); opacity: .72; } }
+    @keyframes sway { 50% { transform: rotate(-10deg); } }
+    @keyframes ripple { 50% { transform: rotate(3.5deg); } }
+    @keyframes blink {
+      35%, 40% { transform: scaleY(1); }
+      37%, 37.6% { transform: scaleY(.07); }
+    }
+  </style>
+  <defs>
+    <path id="spark" d="M0-21Q2-3 15 0 2 2 0 21-2 3-15 0-2-2 0-21Z"/>
+    <!-- Loose post -->
+    <g id="post" transform="rotate(15 464 91)" stroke-width="3.5">
+      <path fill="#ffcd38" d="M391 54h146q-7 55 4 95H397Z"/>
+      <path fill="#fffefa" d="M385 46Q457 35 530 44q-8 49 2 95l-147 4Z"/>
+      <path d="M485 65h24m-24 10h16m-69 25h77m-77 12h61"/>
+      <path transform="translate(6 -2)" stroke="none" fill-rule="evenodd" d="M435 58h8l7 10 9-10h4l-11 12 12 16h-8l-8-11-10 11h-4l12-13Zm5 3 17 22h2l-17-22Z"/>
+    </g>
+    <clipPath id="lens">
+      <circle cx="400" cy="132" r="52"/>
+    </clipPath>
+  </defs>
+  <g stroke="#1c1c19" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Wind and ink -->
+    <g fill="none" stroke-width="2.6">
+      <path d="M40 323q18-10 42-19M22 347l36-19m-14 4 27-15M225 365q58-10 92-32M285 354l15-7M104 387l-37 18M126 76l-20-22m38 16-4-19m-24 42-32-12"/>
+      <path d="M419 282c51-8 116-67 67-76-33-6-37 48 4 35 36-11 44-55 42-80" stroke-dasharray="7 8"/>
+    </g>
+    <use href="#spark" transform="translate(368 41) scale(.74)"/>
+    <use href="#spark" transform="translate(77 129) scale(.64)"/>
+    <use href="#spark" transform="translate(430 330)" fill="#ffcd38" stroke-width="3"/>
+    <use href="#spark" transform="translate(452 311) scale(.38)"/>
+    <use href="#spark" transform="translate(217 372) scale(.45)"/>
+    <path class="shadow" d="M342 396q-136 4-205-2 40-5 168-9c147-5 179 8 37 11Z" stroke="none"/>
+  </g>
+  <g class="flight" stroke="#1c1c19" stroke-linecap="round" stroke-linejoin="round">
+    <use class="paper" href="#post"/>
+    <!-- Tail, hind legs and body -->
+    <path class="tail" stroke-width="4" d="M160 297C83 319 41 287 29 256c-16-42 23-48 25-19 3 39 35 59 94 42Z"/>
+    <path stroke-width="4" d="M234 210c-72 19-91 53-105 84-18 38-32 28-47 36-20 13-12 47 13 44 38-4 81-44 99-61-12 24-25 38-37 45-13 7-8 28 11 25 31-4 57-33 75-69 15-17 38-38 43-82Z"/>
+    <path fill="none" stroke="#fffefa" stroke-width="2.8" d="M75 360q0-9 10-13m-2 22q1-9 10-13m64 25q-3-7 4-12m4 13q-1-6 5-10m-8-32q20-13 32-29"/>
+    <!-- Flying scarf -->
+    <g class="scarf" fill="#ffcd38" stroke-width="3.7">
+      <path d="M207 219C147 235 113 150 28 184l23 8-13 22c67-35 108 36 165 19Z"/>
+      <path d="M204 228c-51-8-65 40-123 10l21-5-6-18c36 25 62-17 108 13Z"/>
+      <path fill="none" stroke-width="2" d="m61 182-6 21m16-22-5 19m51 27 6 16m2-15 5 14"/>
+    </g>
+    <!-- Outstretched paw -->
+    <path stroke-width="4" d="M243 253q56 46 88 19c28-23 57 10 31 34-18 18-83 24-140 0"/>
+    <path d="M366 298q-2-10-12-11m3 20q-1-8-10-10" fill="none" stroke="#fffefa" stroke-width="2.7"/>
+    <!-- Magnifying glass -->
+    <path class="arm" stroke-width="4" d="M252 222q58 7 94-21l15 31q-47 36-100 35"/>
+    <g class="glass">
+      <g transform="rotate(32 400 132)" stroke-width="4">
+        <rect x="390" y="186" width="20" height="93" rx="9" fill="#ffcd38"/>
+        <path d="M391 206h18m-18 7h18m-18 52h18" stroke-width="2.5"/>
+      </g>
+      <circle cx="400" cy="132" r="60" stroke-width="4"/>
+      <circle cx="400" cy="132" r="52" fill="#fffefa" stroke="none"/>
+      <g clip-path="url(#lens)">
+        <g transform="translate(400 132) scale(2.1) translate(-400 -132)">
+          <use class="detail" href="#post"/>
+        </g>
+      </g>
+      <path d="M356 127a44 44 0 0 1 15-28m9-6 4-2" fill="none" stroke-width="4"/>
+      <path stroke-width="3.5" d="M322 213c-5-12 4-26 19-21 8-10 23-7 25 1 15 0 16 16 9 21 6 12-11 28-33 25Z"/>
+      <path d="M343 195q10 2 10 10m11-10q6 3 4 11m6 8-7 2" fill="none" stroke="#fffefa" stroke-width="2.6"/>
+    </g>
+    <!-- Collar and bell -->
+    <path d="M177 213q29 75 116 32l-1-32Z" fill="#ffcd38" stroke-width="4"/>
+    <circle cx="282" cy="253" r="13" fill="#ffcd38" stroke-width="3.5"/>
+    <path d="m276 256 12-6m-5 3 4 8" stroke-width="3"/>
+    <!-- Face -->
+    <g transform="rotate(-15 242 165)">
+      <path stroke-width="4" d="M164 143Q163 99 173 68q3-7 46 34 26-6 52 1 39-43 43-39 10 27 5 86c35 100-165 121-162 32 0-16 4-29 7-39Z"/>
+      <path fill="#ffcd38" stroke="none" d="M178 121q-2-19 1-35 10 10 21 25Zm111-11 18-27 2 39Z"/>
+      <g class="eyes" fill="#fffefa" stroke="none">
+        <ellipse cx="238" cy="150" rx="26" ry="32"/>
+        <ellipse cx="294" cy="149" rx="23" ry="31"/>
+        <g class="pupils">
+          <ellipse cx="244" cy="152" rx="11" ry="19" fill="#1c1c19"/>
+          <ellipse cx="299" cy="151" rx="10" ry="18" fill="#1c1c19"/>
+          <circle cx="247" cy="144" r="3.7"/>
+          <circle cx="302" cy="143" r="3.7"/>
+        </g>
+      </g>
+      <path fill="#fffefa" stroke="none" d="M260 175q2-5 17-1 3 2-7 9-10-5-10-8Z"/>
+      <g fill="none" stroke="#fffefa" stroke-width="3">
+        <path d="M270 182c-1 16-23 16-25 6m25-6c3 11 17 14 22 3"/>
+        <path d="M253 195q16 30 31-3" fill="#ffcd38"/>
+      </g>
+      <path d="M176 163l-41-10m41 26-45 2m45 14-34 9m171-29 33-10m-32 19 34 3" stroke-width="3"/>
+      <path d="M196 168l-35-8m33 18-35 2m42 9-38 10m148-24 10-3m-9 12 7 1" stroke="#fffefa" stroke-width="2.4"/>
+    </g>
+  </g>
+</svg>
