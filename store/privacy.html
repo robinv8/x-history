@@ -79,12 +79,16 @@
   <body>
     <main>
       <h1>Privacy Policy — X History</h1>
-      <p class="meta">Last updated: 2026-07-31 · Browser extension for x.com / twitter.com</p>
+      <p class="meta">Last updated: 2026-12-23 · Browser extension for x.com / twitter.com</p>
 
       <div class="card">
-        <strong>Summary:</strong> X History stores your post history on your
-        device. By default it does not upload your history, does not require an
-        account, and does not include third-party analytics.
+        <strong>X History 1.3.1</strong> stores post history only in your browser
+        on this device. It has no Pro account or cloud sync.
+        <p>The details below describe <strong>X History 1.5.0</strong>.
+        Local history and on-device
+        search are free. Pro is an optional paid subscription. Signing in or
+        paying does not turn on sync. You choose whether to upload history
+        separately for each X account on each device.</p>
       </div>
 
       <h2>1. Who we are</h2>
@@ -97,63 +101,129 @@
       <h2>2. Information we process</h2>
       <p>The extension may store the following <strong>locally</strong> in your browser (<code>chrome.storage.local</code>):</p>
       <ul>
+        <li>Numeric X account ID and a local account label</li>
         <li>Post ID and URL</li>
         <li>Author handle and display snippet (title/text excerpt)</li>
         <li>Avatar image URL (if available on the page)</li>
+        <li>Photo and video labels when detected, without saving the media files</li>
         <li>Timestamps for visits and interactions</li>
         <li>
           Source tags for how an item was recorded (e.g. opened detail, like,
           repost, reply, bookmark, careful read)
         </li>
-        <li>UI preferences needed for the history feature</li>
+        <li>History preferences, sync choices, pending changes and deletion markers</li>
       </ul>
       <p>
         Items may be recorded when you open a post detail page, when you use
         on-page actions such as like / repost / reply / bookmark, or when you
         carefully read a post in the timeline under conservative focus rules.
-        Data is read from the X page you are viewing. It is not collected from
-        other websites.
+        Post details come from the X page you are viewing. The extension
+        does not keep a browsing history of other websites.
+      </p>
+
+      <p>
+        The extension keeps separate histories by numeric X account ID. When
+        the sidebar account menu omits the ID, the extension checks that the
+        handle in the menu matches the profile link. It then uses the browser’s
+        Cookie Store API to read only the <code>twid</code> cookie visible to
+        JavaScript and extract the numeric ID. It reads no other cookies, never
+        saves or sends the raw cookie value and requires no <code>cookies</code>
+        extension permission. Recording pauses if the account cannot be identified.
+        To sync, keep X open with the selected account. Sync pauses if no X tab
+        is available or the open X tabs do not all confirm that account.
+      </p>
+      <p>
+        When you update the existing extension, earlier records without a known
+        account remain in a separate local archive. They are not assigned to
+        your active X account or automatically uploaded. Search defaults to the
+        active account. Anyone sharing the browser profile can search across
+        accounts. Use separate browser profiles to keep histories private.
       </p>
 
       <h2>3. How we use information</h2>
       <ul>
         <li>To show your history in the extension UI on x.com / twitter.com</li>
         <li>To search, filter, and reopen items you previously engaged with</li>
-        <li>To enforce local limits (e.g. maximum number of saved items)</li>
+        <li>To notify you when local storage is full</li>
       </ul>
 
-      <h2>4. Data storage and transmission</h2>
-      <ul>
-        <li>
-          <strong>Local by default:</strong> history is stored in your browser
-          profile on this device.
-        </li>
-        <li>
-          <strong>No developer servers:</strong> the free extension does not
-          send your history to a backend operated by us.
-        </li>
-        <li>
-          <strong>No account required</strong> for core features.
-        </li>
-        <li>
-          If a future paid sync feature is introduced, it will be optional and
-          disclosed separately before any upload occurs.
-        </li>
-      </ul>
+      <p>
+        <strong>Local AI search.</strong> Keyword matches appear first. For
+        descriptive queries, a bundled model automatically compares your query
+        with saved text excerpts in the selected scope and can add up to 50
+        related posts. The model and runtime run on this device. The extension
+        does not send your query, history or vectors to a server for search.
+        Vectors stay in memory until you clear the search box, leave Local
+        History or change accounts or search scope. Local History is displayed
+        within the X page. Opening a result visits X. Any Pro sync you enabled
+        operates separately.
+      </p>
+
+      <h2>4. Optional Pro services</h2>
+      <p>
+        <strong>Account.</strong> Our API at api.x-history.robinren.me uses
+        Cloudflare Workers, D1 and Email Service. Requesting a code sends your
+        email address to the service. To limit abuse, the service uses keyed
+        hashes of the address and IP for request limits. Codes expire in ten
+        minutes. Verifying creates or retrieves your account. We store your
+        email, account ID, session verification data and subscription state.
+        The extension stores the login session, account details, subscription
+        status and cloud library identifiers in extension-local IndexedDB.
+        Sessions expire after 30 days unless revoked earlier.
+      </p>
+      <p>
+        <strong>Billing.</strong> Pro offers monthly and yearly subscriptions.
+        For paid checkout, we send your email address,
+        selected product and a checkout reference to Creem. Creem handles
+        payment details, renewals and cancellation. We use customer, subscription
+        and transaction identifiers, dates and payment or refund status to
+        manage access. Enter payment details on Creem’s checkout page. The
+        extension does not collect card numbers or send post history to Creem.
+      </p>
+      <p>
+        <strong>Cloud sync.</strong> One Pro subscription covers multiple X accounts.
+        Enable sync separately for each X account on each device.
+        New activity only includes future visits, even to previously seen posts.
+        You can also choose to upload existing records. Both choices download
+        only the selected X account’s cloud history. Anyone signed in to the
+        same Pro account can access its cloud libraries. The numeric X ID
+        selects a library and does not prove ownership of an X account.
+        When you request an export or deletion for a specific X account,
+        the extension sends that numeric ID to our API to select the library,
+        even if syncing is off. These requests do not upload local history.
+        Review the local history before changing accounts on shared computers.
+      </p>
+      <p>
+        Sync sends the selected X account’s numeric ID, post IDs, author handles,
+        text excerpts, media labels, visit
+        and interaction times and action types over HTTPS to our Cloudflare
+        service for backup and cross-device access. We reconstruct post links
+        from these fields. The account label stays local. We do not upload
+        photos, videos or avatar URLs.
+        Sync is <strong>not end-to-end encrypted</strong>. The service can
+        read synced records. We do not sell your data or use it for ads.
+      </p>
 
       <h2>5. Permissions</h2>
       <ul>
         <li>
-          <strong>storage</strong> — save history and preferences on device
+          <strong>storage</strong> — keep local history, preferences and pending changes
+        </li>
+        <li><strong>alarms</strong> — refresh the Pro badge at subscription expiry and schedule periodic sync after you opt in</li>
+        <li><strong>offscreen</strong> — run the bundled AI model and WebAssembly runtime in a dedicated worker for on-device search without opening a tab</li>
+        <li>
+          <strong>api.x-history.robinren.me</strong> — sign in, manage subscriptions,
+          sync, export and erase cloud history
         </li>
         <li>
           <strong>webNavigation</strong> — detect in-site navigation on X so
-          post opens can be recorded and the History view stays consistent
+          post opens can be recorded and the History view stays consistent.
+          The extension ignores unrelated navigation events
         </li>
         <li>
           <strong>Host access to x.com / twitter.com</strong> — inject the
-          History menu/UI and read on-page metadata for items you open or
-          interact with
+          Local History interface, identify the active account as described above
+          and read post metadata, interactions and reading signals
         </li>
       </ul>
 
@@ -169,14 +239,30 @@
         those hosts.
       </p>
 
+      <p id="analytics">
+        <strong>Optional website analytics.</strong> This applies only to the
+        homepage with “Analytics settings” in the footer. With your consent,
+        that page loads Google Analytics and uses cookies to measure visits,
+        demo clicks and Chrome Web Store link clicks. Google receives browser and
+        device information and processes your IP address. We exclude demo search
+        text and extension history. We save your choice in this browser. You can
+        withdraw consent for future measurement in Analytics settings in the
+        homepage footer. See <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.
+      </p>
+
       <h2>7. Data retention and deletion</h2>
       <ul>
-        <li>You can delete individual items or clear all history in the UI.</li>
+        <li>Remove individual history entries in Local History. To clear the active X account’s history, clear the search and reset filters. There is no bulk clear across accounts or in the archive. While sync is enabled, deletions of synced entries propagate to the cloud and other linked devices. The service retains post IDs as deletion markers until the library is erased so offline devices can catch up.</li>
+        <li>If sign-in or subscription access expires, sync stops. This device retains pending deletion identifiers separately for each account. They apply only if you turn sync back on for the same account and cloud library. Other pending uploads are discarded. Existing posts remain on this device.</li>
+        <li>Turning off sync or signing out stops syncing this device. This keeps local and cloud records. Pending changes may not reach other devices.</li>
+        <li>Use Pro settings to export cloud records as JSON or erase cloud history. Erasing stops sync for that library on linked devices when they reconnect and preserves their local records.</li>
+        <li>When Pro access expires, sync stops. If you do not renew, the scheduled cleanup removes cloud history after 30 days from the end of the paid period. Export before this deadline.</li>
+        <li>Erasing cloud history or uninstalling does not cancel a subscription or remove account and billing records. Manage renewal through Creem. Contact the publisher for account deletion requests.</li>
         <li>
           Uninstalling the extension removes its local storage according to your
           browser’s behavior.
         </li>
-        <li>A maximum number of recent items may be kept automatically.</li>
+        <li>There is no fixed item count. When local storage fills up, existing records are retained. Delete entries to make room for new ones.</li>
       </ul>
 
       <h2>8. Children’s privacy</h2>
@@ -194,17 +280,40 @@
       <h2>10. Contact</h2>
       <p>
         For privacy questions, contact the publisher email listed on the Chrome
-        Web Store listing for “X History”, or open an issue on the project’s
-        public repository if available.
+        Web Store listing for “X History”. Avoid posting private data in public issues.
       </p>
 
       <div class="lang">
         <h2>隐私政策（中文摘要）</h2>
         <p>
-          X History 是浏览器扩展，用于在 X 网页记录你打开、互动或认真读过的推文。相关数据默认保存在本机
-          <code>chrome.storage.local</code>，无需账号，默认不上传到开发者服务器，也不内置第三方统计
-          SDK。扩展仅在 x.com / twitter.com 运行，用于注入「本地历史」入口并读取页面上的推文摘要信息。
-          你可在界面中删除单条或清空全部记录；卸载扩展后本地数据会按浏览器规则清除。若未来提供可选的同步功能，将在上传前单独说明并需你主动开启。
+          X History 1.3.1 仅在本机浏览器中保存帖子历史，不提供 Pro 账号或云同步。下文的扩展功能说明适用于 X History 1.5.0。
+        </p>
+        <p>
+          本地搜索先显示关键词结果。输入描述时，内置 AI 模型会自动比对搜索词和选定范围内已保存的文字摘要，最多补充 50 条相关帖子。扩展不会为搜索上传历史、搜索词或向量。向量仅保留在内存中，清空搜索框、离开本地历史、切换账号或更改账号搜索范围时清除。点击结果会打开 X。已授权的 Pro 同步独立运行。
+        </p>
+        <p>
+          以下统计说明仅适用于页脚提供「统计设置」的新版官网首页。只有在你同意后，该页面才会加载 Google Analytics，通过 Cookie 统计访问、演示按钮和商店链接的点击。Google 会接收浏览器和设备信息并处理 IP 地址。统计不包含演示搜索内容或扩展中的历史记录。选择保存在当前浏览器中，随时可在首页底部「统计设置」撤回同意，停止后续统计。详见 <a href="https://policies.google.com/privacy?hl=zh-CN">Google 隐私政策</a>。
+        </p>
+        <p>
+          本地历史和本机搜索免费，无需注册 Pro，默认仅在本机保存你在 X 网页打开、互动或认真读过的帖子。扩展不含第三方统计。展示头像时浏览器可能向 X 图片服务器请求头像。
+        </p>
+        <p>
+          扩展按 X 数字 ID 分开保存历史。若侧栏账号菜单未显示 ID，扩展会核对菜单中的用户名与个人资料链接，匹配后通过浏览器 Cookie Store API 仅读取 JavaScript 可见的 twid，从中提取数字 ID。扩展不读取其他 Cookie，不保存或发送 Cookie 原值，也无需申请 cookies 扩展权限。账号标签仅存本机。无法确认当前 X 账号时暂停记录。同步需要打开 X 网页且所有 X 标签页都确认所选账号，否则暂停同步。原地升级后，归属不明的旧记录单独归档，不自动分配或上传。搜索默认显示当前账号，也可查看全部账号。共用同一浏览器配置的人都能查看这些记录。如需保密，请使用不同的浏览器配置。
+        </p>
+        <p>
+          登录时，Cloudflare Workers、D1 和 Email Service 处理邮箱、验证码和账号信息。系统使用邮箱和 IP 地址的带密钥哈希值限制请求。验证码十分钟有效，登录会话、账号信息、订阅状态和云端历史库标识保存在扩展自己的 IndexedDB 中。会话有效期为 30 天，可提前失效。Pro 提供可选的月付和年付订阅。订阅时会向 Creem 发送邮箱、所选方案及结账标识，由 Creem 处理付款和续费。扩展不收集银行卡号。我们使用客户、订阅、交易标识和付款或退款状态管理权益。Creem 不接收浏览历史。
+        </p>
+        <p>
+          登录或付款不会自动开启同步。一份 Pro 订阅可用于多个 X 账号，每台设备按 X 账号分别授权。你可以只上传今后的浏览活动（包括重访旧帖），也可以包含已有历史。两种选择都只下载所选 X 账号的云端记录。登录同一 Pro 账号的人可访问该账号下的各云端历史库。扩展通过 HTTPS 向 Cloudflare 服务发送所选 X 账号的数字 ID、帖子 ID、作者、文字摘要、媒体类型、浏览与互动时间和互动类型，用于备份和跨设备同步。不会上传媒体文件和头像网址。同步未采用端到端加密，服务端可读取记录。
+        </p>
+        <p>
+          storage 用于保存本地历史、偏好和待同步变更。webNavigation 用于识别 X 站内跳转，忽略无关导航。x.com 和 twitter.com 的站点访问权限用于显示本地历史、识别账号并读取帖子和互动信息。offscreen 用于在后台通过内置 WebAssembly 运行时执行本机搜索。alarms 用于到期刷新 Pro 标识及授权后定期同步。api.x-history.robinren.me 权限用于账号、订阅和云端操作。
+        </p>
+        <p>
+          支持逐条删除历史记录，清空搜索并重置筛选后可清空当前账号的历史。全部账号和归档视图不支持批量清空。开启同步后，删除已同步的记录也会删除云端及其他同步设备上的对应记录。在历史库被删除前，服务端保留帖子 ID 作为删除标记。退出登录或停用同步会保留本地和云端记录，未同步的更改可能丢失。登录或订阅失效后，本机会按账号保留待删除的记录标识，只有主动重新开启同一账号、同一云端历史的同步才会处理，其他待上传内容会从队列移除。换号前请检查本地历史。
+        </p>
+        <p>
+          可在 Pro 设置导出 JSON 或删除云端历史。即使同步已关闭，针对特定 X 账号的导出或删除请求也会发送该账号的数字 ID 来选择历史库，不会上传本地记录。该 ID 不能证明 X 账号归属。删除云端历史会在各设备联网后停止对应历史库的同步并保留本地副本。订阅到期后同步停止，若未续费，付费期结束满 30 天后定时清理云端历史。卸载会移除本地数据。卸载或删除云端历史不会取消订阅或删除账号与账单记录。请到 Creem 管理续费。如需删除账号，请联系商店列出的发布者邮箱。
         </p>
       </div>
     </main>
