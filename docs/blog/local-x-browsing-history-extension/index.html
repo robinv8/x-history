@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to Choose a Local X (Twitter) Browsing History Extension — X History</title>
+  <meta name="description" content="A practical checklist for choosing a local X (Twitter) browsing history extension: capture triggers, storage limits, search, privacy, and Edge support.">
+  <link rel="canonical" href="https://x-history.robinren.me/blog/local-x-browsing-history-extension/">
+  <meta name="theme-color" content="#faf9f3">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="X History">
+  <meta property="og:title" content="How to Choose a Local X (Twitter) Browsing History Extension">
+  <meta property="og:description" content="A practical checklist for choosing a local X (Twitter) browsing history extension: capture triggers, storage limits, search, privacy, and Edge support.">
+  <meta property="og:url" content="https://x-history.robinren.me/blog/local-x-browsing-history-extension/">
+  <meta property="og:image" content="https://x-history.robinren.me/icons/icon128.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="How to Choose a Local X (Twitter) Browsing History Extension">
+  <meta name="twitter:description" content="A practical checklist for choosing a local X (Twitter) browsing history extension: capture triggers, storage limits, search, privacy, and Edge support.">
+  <meta name="twitter:image" content="https://x-history.robinren.me/icons/icon128.png">
+  <link rel="icon" sizes="16x16" href="/icons/icon16.png">
+  <link rel="icon" sizes="48x48" href="/icons/icon48.png">
+  <link rel="stylesheet" href="/landing.css">
+  <style>
+    .article-body h3 {
+      font-size: clamp(21px, 2.3vw, 25px);
+      margin: 28px 0 10px;
+      color: var(--ink);
+    }
+    .article-body .table-wrap {
+      overflow-x: auto;
+      margin: 22px 0 26px;
+    }
+    .article-body table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fffefa;
+      border: 1.5px solid var(--ink);
+      border-radius: 10px;
+      font-size: 16px;
+      line-height: 1.55;
+    }
+    .article-body th,
+    .article-body td {
+      text-align: left;
+      vertical-align: top;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      color: #52524c;
+    }
+    .article-body th {
+      color: var(--ink);
+      font-weight: 600;
+      background: #f5f4ec;
+      border-bottom: 1.5px solid var(--ink);
+    }
+    .article-body tr:last-child td {
+      border-bottom: 0;
+    }
+  </style>
+  <script defer src="/analytics.js?v=1.5.1"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "headline": "How to Choose a Local X (Twitter) Browsing History Extension",
+        "description": "A practical checklist for choosing a local X (Twitter) browsing history extension: capture triggers, storage limits, search, privacy, and Edge support.",
+        "datePublished": "2026-12-24",
+        "dateModified": "2026-12-24",
+        "mainEntityOfPage": "https://x-history.robinren.me/blog/local-x-browsing-history-extension/",
+        "image": "https://x-history.robinren.me/icons/icon128.png",
+        "author": {
+          "@type": "Organization",
+          "name": "X History",
+          "url": "https://x-history.robinren.me"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "X History",
+          "url": "https://x-history.robinren.me",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://x-history.robinren.me/icons/icon128.png"
+          }
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is there an extension that keeps my X viewing history locally without uploading it or using the X API?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Several Manifest V3 extensions read the X web interface directly in your browser and store viewed posts locally without X API keys or an account, including X History, Seen, and X-Browsing-History-Review. Before installing one, verify that the extension itself excludes third-party analytics and check whether any optional cloud sync exists. Keep the practical limits in mind as well: browser extensions only cover desktop web sessions rather than X mobile apps, X layout changes can temporarily interrupt recording, and with X History, anyone sharing the same browser profile can search history across accounts."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does a local X browsing history extension record every post I scroll past?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. What gets saved depends on each extension's capture rule and dwell threshold. Tools such as Tweet Trail (over 500 ms), Seen (at least 50% visible for a default 1 second, configurable from 0.8 to 2 seconds), and Seen on X capture posts quickly as they enter the viewport. By contrast, X History records posts you open or interact with, plus careful timeline reads after roughly 3 seconds of stable focus. Shorter thresholds capture more timeline noise, longer thresholds skip fast scrolls, and no extension can retroactively record posts viewed before installation."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I use an X browsing history extension in Microsoft Edge?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Often, yes. Microsoft Edge can run extensions from Edge Add-ons (such as SelfSearch) as well as many Chromium Manifest V3 extensions installed from the Chrome Web Store. Several open-source projects list both Chrome and Edge compatibility—and X History's site lists Chrome and Edge (Manifest V3)—though as of writing no dedicated Edge Add-ons listing is verified for X History. None of these desktop extensions run inside the Edge or X mobile apps."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body class="blog">
+  <header>
+    <a class="brand" href="/"><img src="/icons/icon128.png" width="36" height="36" alt="">X History</a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/blog/">Blog</a>
+    </nav>
+    <div class="tools">
+      <a href="https://github.com/robinv8/x-history" class="source">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><path d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.7-1.3-3.7-1.3-.5-1.27-1.22-1.61-1.22-1.61-1-.69.08-.68.08-.68 1.1.08 1.69 1.14 1.69 1.14.98 1.68 2.58 1.2 3.21.92.1-.71.39-1.2.7-1.47-2.44-.28-5-1.22-5-5.44 0-1.2.43-2.19 1.13-2.96-.11-.28-.49-1.4.11-2.92 0 0 .93-.3 3.03 1.13a10.5 10.5 0 0 1 5.51 0c2.1-1.43 3.03-1.13 3.03-1.13.6 1.52.22 2.64.11 2.92.71.77 1.13 1.76 1.13 2.96 0 4.23-2.57 5.16-5.02 5.43.4.34.75 1 .75 2.03v3.03c0 .29.2.64.76.53A11 11 0 0 0 12 1"/></svg>GitHub
+      </a>
+    </div>
+  </header>
+  <main class="blog-main">
+    <p class="blog-kicker"><a href="/blog/">Blog</a></p>
+    <article class="article-body">
+      <h1>How to Choose a Local X (Twitter) Browsing History Extension</h1>
+
+      <h2>Why &quot;local X browsing history&quot; means different things across extensions</h2>
+
+      <p>Because X's web interface and native History tab do not keep a reading log of everyday timeline posts (see <a href="/blog/does-x-have-a-watch-history/">Does X Have a Watch History?</a>), several browser extensions now promise a &quot;local X browsing history.&quot; Yet extensions sharing that label behave very differently under the hood.</p>
+
+      <p>One tool logs every post that enters your viewport for half a second; another waits for deliberate focus or an explicit interaction. One caps history at 100 items; another saves records until browser storage fills. Some are open source with an inspectable Manifest V3 permission file, while others are closed store listings. Treating &quot;local history&quot; as a set of concrete engineering trade-offs—rather than a marketing slogan—makes picking the right extension straightforward.</p>
+
+      <h2>Seven things to check before installing a local X history extension</h2>
+
+      <h3>1. Capture rules and dwell threshold (what counts as &quot;seen&quot;)</h3>
+
+      <p>Every history extension has to decide what counts as a viewed post, and that choice sets the balance between recall and timeline noise:</p>
+
+      <ul>
+        <li><strong>Viewport-entry capture:</strong> Logs posts as soon as they scroll into view. Highest recall, highest noise.</li>
+        <li><strong>Short dwell thresholds (roughly 500 ms to 2 seconds):</strong> Captures posts that stay visible briefly while you skim, often with configurable dwell timers.</li>
+        <li><strong>Interaction + stable-focus rules (roughly 3 seconds):</strong> Records posts you explicitly open or interact with (like, repost, reply, bookmark), plus timeline posts you pause to read carefully. Lower noise, at the intentional cost of skipping fast scrolls.</li>
+      </ul>
+
+      <h3>2. Local storage, capacity limits, and deletion or export controls</h3>
+
+      <p>Check where the extension writes your data (<code>chrome.storage.local</code>, IndexedDB, or a local cache) and what happens as the log grows:</p>
+
+      <ul>
+        <li>Does it enforce a fixed item cap (such as 100 posts), or is it bounded only by available browser storage?</li>
+        <li>When storage fills up, does it overwrite older records or pause new recording while keeping existing entries intact?</li>
+        <li>Can you delete individual entries, clear a single account's history, or export and import your log (for example, as JSON)?</li>
+      </ul>
+
+      <h3>3. Search depth and what the index actually sees</h3>
+
+      <p>Not every local search bar indexes or matches posts the same way:</p>
+
+      <ul>
+        <li><strong>Plain keyword or n-gram lookup:</strong> Fast and predictable when you remember exact phrases or handles.</li>
+        <li><strong>Metadata filters:</strong> Narrowing results by interaction type, date range, photo, or video helps dramatically when you remember <em>when</em> or <em>how</em> you saw a post.</li>
+        <li><strong>On-device semantic search:</strong> Matches paraphrased ideas or cross-language queries locally without sending queries to a server (see <a href="/blog/find-post-on-x-by-meaning/">How to Find a Post on X When You Only Remember the Gist</a>). Always verify what text the index actually sees—such as whether it indexes a short saved excerpt (for example, the first ~160 characters) and whether it can read inside images or videos (local text indexes cannot).</li>
+      </ul>
+
+      <h3>4. Network behavior, X API use, telemetry, and optional sync disclosures</h3>
+
+      <p>Most local X history extensions read the <code>x.com</code> web UI directly in your browser, avoiding X API keys and extra logins. Before installing, separate three distinct privacy questions:</p>
+
+      <ol>
+        <li><strong>Extension telemetry and ads:</strong> Does the extension itself exclude analytics, third-party trackers, and ads?</li>
+        <li><strong>Website analytics:</strong> Keep in mind that a project's marketing website may run its own cookie-consent analytics even when the browser extension itself contains zero analytics.</li>
+        <li><strong>Optional cloud sync:</strong> If an extension offers optional sync or backup, verify how sign-in works and whether synced data is end-to-end encrypted or not.</li>
+      </ol>
+
+      <h3>5. Code transparency and Manifest V3 permissions</h3>
+
+      <p>If you grant an extension permission to read <code>x.com</code> and <code>twitter.com</code>, check whether it is open source with a public GitHub repository and a clear license (such as MIT) rather than a closed binary listing. Inspect <code>manifest.json</code> to confirm it targets Manifest V3 and restricts host permissions to X domains instead of requesting broad <code>&lt;all_urls&gt;</code> access.</p>
+
+      <h3>6. Browser and platform support (Chrome, Edge, and desktop-only limits)</h3>
+
+      <p>Distinguish between a dedicated <strong>Microsoft Edge Add-ons</strong> listing and a Chromium Manifest V3 extension published on the <strong>Chrome Web Store</strong> that can also be installed in Edge. Either way, note the platform boundary: desktop browser extensions only cover desktop web sessions and do not run inside the X or Edge mobile apps.</p>
+
+      <h3>7. Multi-account handling and resilience to X layout changes</h3>
+
+      <p>If you switch between personal and work X accounts, check how an extension scopes history across accounts. On a shared computer, anyone using the same browser profile can generally access local browser storage for every account logged in that profile. Finally, because web-UI extensions rely on X's page structure rather than an official API, X layout updates can temporarily interrupt recording until the extension is updated.</p>
+
+      <h2>How current local X history extensions differ by stated approach</h2>
+
+      <p>The summary below reflects publicly stated traits from each project's Chrome Web Store listing, Edge Add-ons listing, or GitHub README—with no rankings or winner column, since the right choice depends on how you read X.</p>
+
+      <h3>Short-dwell and viewport-capture extensions</h3>
+
+      <ul>
+        <li><strong>Seen (<code>DescLee/x-you-have-seen</code>):</strong> Local-first Chrome and Edge Manifest V3 extension. Records posts that are at least 50% visible for a configurable dwell time of 0.8, 1, 1.5, or 2 seconds (default 1 second). States no X API, no login, and no data upload, with keyword/n-gram search and JSON export/import.</li>
+        <li><strong>X-Browsing-History-Review (<code>SilenceGYL/X-Browsing-History-Review</code>):</strong> Local-first Chrome and Edge extension featuring configurable dwell settings, a pause control, a history cap, and import/export support.</li>
+        <li><strong>X(Twitter) Browsing History - Keep Your Memories (Tweet Trail):</strong> Records tweets viewed for more than 500 ms in a local cache.</li>
+        <li><strong>X Timemachine:</strong> Captures viewport appearances alongside posts you opened or interacted with.</li>
+        <li><strong>Seen on X (<code>Yisiooo</code>):</strong> Local-first Chrome and Edge extension that logs posts as they enter the viewport.</li>
+      </ul>
+
+      <h3>Side-panel, capped, and Edge-native options</h3>
+
+      <ul>
+        <li><strong>X Local History:</strong> Chrome Web Store listing (in Chinese) using a browser side panel backed by IndexedDB.</li>
+        <li><strong>timeline (<code>rivertwilight/timeline</code>):</strong> Lightweight option that saves up to 100 timeline tweets.</li>
+        <li><strong>SelfSearch:</strong> Listed directly on Microsoft Edge Add-ons; builds a local full-text index of viewed X posts.</li>
+        <li><strong>X History Recorder (<code>x-history.vercel.app</code>):</strong> Uses local storage with no sign-up required and states that it is open source.</li>
+      </ul>
+
+      <h3>Where X History fits in this landscape</h3>
+
+      <p>To be upfront about our own extension's strengths and limits, <a href="https://x-history.robinren.me/">X History</a> is an <a href="https://github.com/robinv8/x-history">MIT open-source</a> Manifest V3 extension (independent of X Corp.) with the following verified behavior:</p>
+
+      <ul>
+        <li><strong>Capture rule:</strong> Adds a <strong>Local History</strong> entry to X's left sidebar. It saves posts you open, like, repost, reply to, or bookmark, plus careful timeline reads after roughly <strong>3 seconds of stable focus</strong>—it does not log every post you scroll past.</li>
+        <li><strong>Storage and deletion:</strong> Stores records locally in <code>chrome.storage.local</code> with no fixed item limit. If local storage fills up, recording pauses while existing records remain intact and resumes once space is freed. You can delete individual items or clear the current account's history.</li>
+        <li><strong>Search and filters:</strong> Free offline keyword and author search with interaction-type, date, photo, and video filters, plus an on-device semantic search model that returns up to 50 related posts by meaning in English and Chinese only (including cross-language EN/ZH queries). Semantic search matches locally saved text excerpts (normally the first 160 characters) and cannot read inside photos or videos; <code>@handles</code>, numeric IDs, and post links use keyword search.</li>
+        <li><strong>Privacy and optional sync:</strong> Requires no X API and no sign-up for local use, and the extension itself contains no analytics or ads (see the <a href="/privacy.html">privacy policy</a> for website vs. extension details). An optional Pro mode exists for backup and cross-device sync using email-code sign-in; it is <strong>not</strong> end-to-end encrypted, and all local features work without it.</li>
+        <li><strong>Browser, multi-account, and layout limits:</strong> Available on the <a href="https://chromewebstore.google.com/detail/x-history/jijknbffmnjebeklhmmfldhgkefgcdoo">Chrome Web Store</a> for desktop Chrome and Edge only (no dedicated Edge Add-ons listing verified; no mobile app yet). Local History follows the active X account automatically, so use separate browser profiles on shared computers. X layout changes can temporarily interrupt recording.</li>
+      </ul>
+
+      <h2>Matching an extension to how you read X</h2>
+
+      <ul>
+        <li><strong>Want broad skim capture plus JSON export/import?</strong> Look at short-dwell or viewport-capture tools such as <strong>Seen</strong> or <strong>X-Browsing-History-Review</strong>.</li>
+        <li><strong>Want lower-noise deliberate capture plus offline meaning search (English and Chinese)?</strong> Look at <strong>X History</strong>, especially if you want to pair local history with a cleaner bookmarks workflow (see <a href="/blog/x-bookmarks-vs-browsing-history/">X Bookmarks vs Browsing History: Finding Posts You Never Saved</a>).</li>
+        <li><strong>Prefer installing strictly from Microsoft Edge Add-ons?</strong> Look at Edge-native listings such as <strong>SelfSearch</strong>.</li>
+        <li><strong>Trying to recover a post you already lost before installing anything?</strong> No extension works retroactively—start with <a href="/blog/how-to-find-a-post-you-saw-on-x-without-bookmarking/">How to Find a Post You Saw on X (Twitter) Without Bookmarking It</a>.</li>
+      </ul>
+
+      <h2>Frequently asked questions</h2>
+
+      <h3>Is there an extension that keeps my X viewing history locally without uploading it or using the X API?</h3>
+
+      <p>Yes. Several Manifest V3 extensions read the X web interface directly in your browser and store viewed posts locally without X API keys or an account, including X History, Seen, and X-Browsing-History-Review. Before installing one, verify that the extension itself excludes third-party analytics and check whether any optional cloud sync exists. Keep the practical limits in mind as well: browser extensions only cover desktop web sessions rather than X mobile apps, X layout changes can temporarily interrupt recording, and with X History, anyone sharing the same browser profile can search history across accounts.</p>
+
+      <h3>Does a local X browsing history extension record every post I scroll past?</h3>
+
+      <p>No. What gets saved depends on each extension's capture rule and dwell threshold. Tools such as Tweet Trail (over 500 ms), Seen (at least 50% visible for a default 1 second, configurable from 0.8 to 2 seconds), and Seen on X capture posts quickly as they enter the viewport. By contrast, X History records posts you open or interact with, plus careful timeline reads after roughly 3 seconds of stable focus. Shorter thresholds capture more timeline noise, longer thresholds skip fast scrolls, and no extension can retroactively record posts viewed before installation.</p>
+
+      <h3>Can I use an X browsing history extension in Microsoft Edge?</h3>
+
+      <p>Often, yes. Microsoft Edge can run extensions from Edge Add-ons (such as SelfSearch) as well as many Chromium Manifest V3 extensions installed from the Chrome Web Store. Several open-source projects list both Chrome and Edge compatibility—and X History's site lists Chrome and Edge (Manifest V3)—though as of writing no dedicated Edge Add-ons listing is verified for X History. None of these desktop extensions run inside the Edge or X mobile apps.</p>
+
+      <hr>
+
+      <p>Want to inspect an open-source local history extension before installing? Browse the MIT-licensed source and <code>manifest.json</code> on <a href="https://github.com/robinv8/x-history">GitHub</a>, try the live sample on the <a href="https://x-history.robinren.me/">X History homepage</a>, or install <a href="https://chromewebstore.google.com/detail/x-history/jijknbffmnjebeklhmmfldhgkefgcdoo">X History from the Chrome Web Store</a>.</p>
+    </article>
+  </main>
+  <footer>
+    <span>X History is independent of X Corp.</span>
+    <a href="/">Home</a>
+    <a href="/blog/">Blog</a>
+    <a href="/terms.html">Terms of Service</a>
+    <a href="/privacy.html">Privacy</a>
+    <button id="analyticsSettings" aria-controls="analyticsChoice" hidden>Analytics settings</button>
+    <a href="https://github.com/robinv8/x-history">GitHub</a>
+    <a href="https://github.com/robinv8/x-history/blob/main/LICENSE">MIT</a>
+  </footer>
+  <aside id="analyticsChoice" aria-labelledby="analyticsInfo" hidden>
+    <p id="analyticsInfo">Allow Google Analytics cookies to measure visits and button clicks on this page? The extension has no analytics.</p>
+    <a href="/privacy.html#analytics">Learn more</a>
+    <button id="analyticsDecline">Decline</button>
+    <button id="analyticsAllow">Allow</button>
+  </aside>
+</body>
+</html>
