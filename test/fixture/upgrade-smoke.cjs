@@ -63,15 +63,16 @@ async function main() {
       });
       await page.waitForSelector("#x-history-page .xh-empty");
       assert.equal(await page.locator(".xh-cell").count(),0);
-      await page.click("[data-xh-toggle]");
-      await page.check("[data-xh-archive]");
+      await page.locator("[data-xh-legacy]").waitFor();
+      await page.getByText(/Found 1 older post|发现 1 条旧版历史记录/).waitFor();
+      await page.click("[data-xh-legacy-view]");
       await page.getByText(record.title).waitFor();
       const local = await sw.evaluate(()=>chrome.storage.local.get(["xHistory","xHistory:123"]));
       assert.deepEqual(local,{xHistory:{status:[record]}});
       assert.equal(await sw.evaluate(async()=>!!(await sessionStore())),false);
       assert.deepEqual(requests,[]);
     });
-    console.log("Same-ID unpacked upgrade 1.3.1 to "+version+" preserved the legacy archive and kept it separate.");
+    console.log("Same-ID unpacked upgrade 1.3.1 to "+version+" kept legacy history unassigned until viewed.");
   } finally { fs.rmSync(temp,{recursive:true,force:true}); }
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

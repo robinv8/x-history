@@ -52,6 +52,20 @@ async function journal(scope) {
   const key = journalKey(scope);
   return (await chrome.storage.local.get(key))[key];
 }
+
+// After an explicit legacy claim, "all" mode must upload those rows.
+// "future" and "off" keep their existing consent boundary. Never enqueue
+// unassigned legacy records on their own.
+async function xhEnqueueMigrated(scope, ids) {
+  const log = await journal(scope);
+  if (log?.mode !== "all") return {};
+  for (const id of ids) {
+    if (!/^\d{1,24}$/.test(id)) continue;
+    log.managed[id] = true;
+    mark(log, id, undefined);
+  }
+  return {[journalKey(scope)]: log};
+}
 async function journals() {
   const accounts = await XHistoryStorage.accounts();
   return Promise.all(accounts.filter(a=>validScope(a.id)).map(async a=>({...a,log:await journal(a.id)})));
@@ -130,6 +144,70 @@ async function stopAll(error="",options) {
   await chrome.alarms.clear(alarmName);
 }
 
+async function optedOut(scope) {
+  const {xhSyncOptOut = {}} = await chrome.storage.local.get("xhSyncOptOut");
+  return !!xhSyncOptOut[scope];
+}
+async function setOptOut(scope, value) {
+  const {xhSyncOptOut = {}} = await chrome.storage.local.get("xhSyncOptOut");
+  if (value) xhSyncOptOut[scope] = true;
+  else delete xhSyncOptOut[scope];
+  await chrome.storage.local.set({xhSyncOptOut});
+}
+async function priorJournalOwners(scope) {
+  const owners = new Set();
+  const log = validScope(scope) ? await journal(scope) : null;
+  if (log?.owner) owners.add(log.owner);
+  for (const group of log?.deferred || []) if (group.owner) owners.add(group.owner);
+  return owners;
+}
+async function needsMergeConfirm(session, scope) {
+  if (!session?.user?.id || !validScope(scope)) return false;
+  if (!(await XHistoryStorage.getAll(scope)).length) return false;
+  const {xhLastProOwner} = await chrome.storage.local.get("xhLastProOwner");
+  if (xhLastProOwner) return xhLastProOwner !== session.user.id;
+  const owners = await priorJournalOwners(scope);
+  if ([...owners].some(owner => owner !== session.user.id)) return true;
+  // Upgraded devices may have local history and no recorded Pro owner.
+  return true;
+}
+async function rememberProOwner(session) {
+  if (session?.user?.id) await chrome.storage.local.set({xhLastProOwner: session.user.id});
+}
+async function preserveStoppedSync(scope) {
+  const { xhSyncOptOut = {} } = await chrome.storage.local.get("xhSyncOptOut");
+  const opt = { ...xhSyncOptOut };
+  let changed = false;
+  const scopes = validScope(scope)
+    ? [scope]
+    : (await XHistoryStorage.accounts()).map(account => account.id).filter(validScope);
+  for (const id of scopes) {
+    if (Object.hasOwn(opt, id)) continue;
+    const log = await journal(id);
+    if (log && (!log.mode || log.deferred?.length)) {
+      opt[id] = true;
+      changed = true;
+    }
+  }
+  if (changed) await chrome.storage.local.set({ xhSyncOptOut: opt });
+}
+async function maybeAutoSync(session) {
+  if (!session?.plan?.pro || !session.user?.id) return;
+  const scope = await xhCurrentAccount();
+  if (!scope) return;
+  await preserveStoppedSync(scope);
+  if (await optedOut(scope)) return;
+  const log = await journal(scope);
+  if (log?.mode && log.owner === session.user.id) {
+    await rememberProOwner(session);
+    return;
+  }
+  if (await needsMergeConfirm(session, scope)) return;
+  await enable(session, "all", scope);
+  await rememberProOwner(session);
+  await synchronize(session, scope);
+}
+
 async function enable(session,mode,scope) {
   if (!["all","future"].includes(mode)) throw new Error("Choose a sync mode");
   await requireViewer(scope);
@@ -160,6 +238,8 @@ async function enable(session,mode,scope) {
     }
     await chrome.storage.local.set({[journalKey(scope)]:log});
   });
+  await setOptOut(scope, false);
+  await rememberProOwner(session);
   await schedule();
 }
 
@@ -272,17 +352,22 @@ async function state(session,chosen) {
       ? (log?.deferred || []).find(group=>group.owner === session.user.id)?.ids.length || 0
       : 0,
     error:log?.error || "", localCount:(await XHistoryStorage.getAll(scope)).length,
+    optOut: scope ? await optedOut(scope) : false,
+    needsMergeConfirm: !!(session?.plan?.pro && scope && !(linked) && await needsMergeConfirm(session, scope)),
   };
 }
 
 async function runPro(msg) {
   const session = await sessionStore();
   const {action,email,code,plan,mode,scope} = msg;
-  if (["enable","sync","disable","export","erase"].includes(action)) {
+  if (["enable","sync","disable","export","erase","cloud-only"].includes(action)) {
     if (!validScope(scope) && !(scope==="legacy" && ["export","erase"].includes(action)))
       throw new Error("x_account_unknown");
   }
-  if (action === "state") return state(session,scope);
+  if (action === "state") {
+    if (session?.plan?.pro) await maybeAutoSync(session).catch(()=>{});
+    return state(session,scope);
+  }
   if ("accountId" in msg && msg.accountId !== (session?.user?.id || null)) throw new Error("account_changed");
   if (action === "request" && !session) return api("/auth/request",null,{email});
   if (action === "verify" && !session) {
@@ -300,12 +385,22 @@ async function runPro(msg) {
     await api("/logout",session,{}).catch(()=>{});
     return;
   }
-  if (action === "disable") return stopSync(scope);
+  if (action === "disable") {
+    await setOptOut(scope, true);
+    return stopSync(scope);
+  }
+  if (action === "cloud-only") {
+    await requireViewer(scope);
+    await queueWrite(()=>xhScoped(scope).clear());
+    await enable(session, "all", scope);
+    return synchronize(session, scope);
+  }
   if (action === "erase") {
     await api("/cloud",session,null,"DELETE",scope);
     session.libraries = (session.libraries || []).filter(id=>id!==scope);
     await sessionStore(session);
     if (scope==="legacy") return;
+    await setOptOut(scope, true);
     return stopSync(scope,"",{eraseOwner:session.user.id});
   }
   if (action === "export") {
@@ -340,8 +435,11 @@ async function runPro(msg) {
     }
     await sessionStore(session);
     if (!current.pro) await stopAll("pro_required",{pause:true});
-    if (action === "refresh") return state(session,scope);
-    await enable(session,mode,scope);
+    if (action === "refresh") {
+      if (current.pro) await maybeAutoSync(session).catch(()=>{});
+      return state(session,scope);
+    }
+    await enable(session,mode || "all",scope);
   }
   if (action === "sync" || action === "enable") return synchronize(session,scope);
   throw new Error("Unknown action");
@@ -371,7 +469,9 @@ function queuePro(msg) {
   return result;
 }
 
-chrome.action?.onClicked.addListener(()=>chrome.runtime.openOptionsPage());
+chrome.action?.onClicked.addListener(()=>{
+  (typeof openLocalHistory === "function" ? openLocalHistory() : chrome.runtime.openOptionsPage()).catch(()=>{});
+});
 chrome.alarms?.onAlarm.addListener(alarm=>{
   if (alarm.name === alarmName) xhCurrentAccount().then(scope=>{
     if (scope) return queuePro({action:"sync",scope});

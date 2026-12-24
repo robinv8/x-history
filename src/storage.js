@@ -9,6 +9,17 @@ function xhHistoryKey(id) {
   return "xHistory:" + id;
 }
 
+function xhLangPref(value) {
+  return value === "zh" || value === "en" ? value : "auto";
+}
+function xhResolveLang(pref, pageLang, uiLang) {
+  const chosen = xhLangPref(pref);
+  if (chosen !== "auto") return chosen;
+  const raw = String(pageLang || uiLang || "en").toLowerCase();
+  if (raw.startsWith("zh")) return "zh";
+  return raw.split("-")[0] || "en";
+}
+
 // Only the signed-in account switcher identifies the viewer. Never infer
 // ownership from a post author, route, or an avatar in the timeline.
 let modernViewer = null;
@@ -53,6 +64,49 @@ function xhScoped(id) {
   return {...xhLocalStore,scope:id};
 }
 
+function xhReadHistory(store) {
+  if (Array.isArray(store?.status)) return store.status;
+  if (Array.isArray(store)) return store;
+  return [];
+}
+
+function xhMergeItem(left, right) {
+  const a = normalizeItem(left);
+  const b = normalizeItem(right);
+  const newer = b.visitedAt >= a.visitedAt ? b : a;
+  const older = newer === b ? a : b;
+  const actions = { ...older.actions };
+  for (const [key, at] of Object.entries(newer.actions)) {
+    actions[key] = Math.max(Number(at) || 0, Number(actions[key]) || 0);
+  }
+  const firstA = a.firstSeenAt || a.visitedAt || 0;
+  const firstB = b.firstSeenAt || b.visitedAt || 0;
+  return {
+    id: a.id,
+    url: newer.url || older.url,
+    title: pickBetterText(newer.title, older.title),
+    subtitle: pickBetterText(newer.subtitle, older.subtitle),
+    author: newer.author || older.author,
+    avatar: pickBetterAvatar(newer.avatar, older.avatar),
+    media: normalizeMedia([...a.media, ...b.media]),
+    visitedAt: Math.max(a.visitedAt, b.visitedAt),
+    firstSeenAt: Math.min(firstA || firstB, firstB || firstA) || 0,
+    sources: [...new Set([...a.sources, ...b.sources])],
+    actions,
+  };
+}
+
+function xhMergeHistory(primary, secondary) {
+  const rows = new Map();
+  for (const raw of [...primary, ...secondary]) {
+    const item = normalizeItem(raw);
+    if (!item.id) continue;
+    const prev = rows.get(item.id);
+    rows.set(item.id, prev ? xhMergeItem(prev, item) : item);
+  }
+  return [...rows.values()].sort((a, b) => b.visitedAt - a.visitedAt);
+}
+
 function normalizeMedia(media) {
   return ["photo", "video"].filter((tag) => Array.isArray(media) && media.includes(tag));
 }
@@ -85,11 +139,7 @@ const xhLocalStore = {
     const data = await chrome.storage.local.get(XH_STORAGE_KEY);
     const store = data[XH_STORAGE_KEY] || {};
     // migrate: older versions stored { status: [], list: [] } or bare array
-    let list;
-    if (Array.isArray(store.status)) list = store.status;
-    else if (Array.isArray(store)) list = store;
-    else list = [];
-    return list.map(normalizeItem);
+    return xhReadHistory(store).map(normalizeItem);
   },
 
   async saveAll(items, mutation) {

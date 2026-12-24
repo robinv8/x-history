@@ -4,12 +4,12 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
 
-function environment(seed, quota) {
+function environment(seed, quota, extra) {
   const run = (file, ctx) => vm.runInContext(
     fs.readFileSync(path.join(__dirname, "../src", file), "utf8"), ctx,
   );
   let listener;
-  let store = { "xHistory:123": seed, xHistory:[post(99)] };
+  let store = { "xHistory:123": seed, ...extra };
   let active = "123";
   const local = {
     QUOTA_BYTES: quota,
@@ -19,13 +19,15 @@ function environment(seed, quota) {
       if (Buffer.byteLength(JSON.stringify(next)) > quota) throw new Error("QUOTA_BYTES exceeded");
       store = next;
     },
+    async remove(key) {
+      for (const name of [].concat(key)) delete store[name];
+    },
   };
   const runtime = {
     id: "test",
     onMessage: { addListener(fn) { listener ??= fn; } },
     sendMessage(message) {
       return new Promise((resolve) => {
-        if(message.type==="xh:account")return resolve();
         assert.equal(listener(structuredClone(message), { id: "test",tab:{id:1} }, resolve), true);
       });
     },
@@ -47,20 +49,22 @@ function environment(seed, quota) {
   };
   open.switch=id=>active=id;
   open.isFull = () => store.xHistoryFull;
+  open.snapshot = () => structuredClone(store);
   return open;
 }
 
 const post = id => ({ id: String(id), url: "https://x.com/test/status/" + id });
 
 test("legacy rows survive migration and simultaneous tab writes merge metadata", async () => {
-  const tab = environment([{ ...post(1), visitedAt: 10 }]);
+  const tab = environment([{ ...post(1), visitedAt: 10 }], undefined, { xHistory:[post(99)] });
   const a = tab(), b = tab();
   await Promise.all([
     a.upsert({ ...post(1), media: ["photo"] }, { source: "like", at: 20 }),
     b.upsert(post(2), { at: 30 }),
     b.upsert({ ...post(1), media: ["video", "other"] }, { source: "view", bump: false, at: 40 }),
   ]);
-  const [latest, older] = structuredClone(await a.getAll());
+  const rows = structuredClone(await a.getAll());
+  const [latest, older] = rows;
   assert.equal(latest.id, "2");
   assert.deepEqual(latest.media, []);
   assert.deepEqual(older.media, ["photo", "video"]);
@@ -68,10 +72,14 @@ test("legacy rows survive migration and simultaneous tab writes merge metadata",
   assert.equal(older.visitedAt, 20);
   assert.equal(older.firstSeenAt, 10);
   assert.equal(older.actions.viewedAt, 40);
+  assert.equal(rows.some(row => row.id === "99"), false);
+  assert.equal(tab.snapshot().xHistory[0].id, "99");
   await Promise.all([a.remove(2), b.upsert(post(3))]);
   assert.deepEqual(structuredClone(await a.getAll()).map(row => row.id), ["3", "1"]);
+  assert.equal((await a.getAll("legacy"))[0].id, "99");
   await b.clear();
   assert.equal((await a.getAll()).length, 0);
+  assert.equal((await a.getAll("legacy"))[0].id, "99");
 });
 
 test("does not evict by count even past 2000 entries", async () => {
@@ -96,7 +104,7 @@ test("quota failure keeps all existing rows and deletion restores writes", async
 });
 
 test("switch, unknown identity, archive and identical post IDs stay independent",async()=>{
-  const open=environment([]),tab=open();
+  const open=environment([], undefined, {xhAccounts:{"123":"demo","456":"other"}, xHistory:[post(99)]}),tab=open();
   await tab.upsert(post(1),{source:"like"});
   const stale=tab.upsert(post(2));
   open.switch("456");

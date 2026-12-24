@@ -689,10 +689,17 @@
     },
   };
 
-  function detectLang() {
+  let langPref = "auto";
+  let savedPageLang = "";
+  let hideNativeHistory = false;
+  let hideSidebar = false;
+
+  function detectPageLang() {
     const raw = (
       document.documentElement.lang ||
       document.querySelector('meta[http-equiv="content-language"]')?.content ||
+      savedPageLang ||
+      chrome.i18n?.getUILanguage?.() ||
       navigator.language ||
       "en"
     ).toLowerCase();
@@ -720,6 +727,46 @@
     if (/Startseite/i.test(t)) return "de";
 
     return "en";
+  }
+
+  function detectLang() {
+    if (langPref === "zh" || langPref === "en") return langPref;
+    return detectPageLang();
+  }
+
+  async function loadUiPrefs() {
+    const data = await chrome.storage.local.get([
+      "xhLang", "xhPageLang", "xhHideNativeHistory", "xhHideSidebar",
+    ]);
+    langPref = data.xhLang === "zh" || data.xhLang === "en" ? data.xhLang : "auto";
+    savedPageLang = data.xhPageLang || "";
+    hideNativeHistory = !!data.xhHideNativeHistory;
+    hideSidebar = !!data.xhHideSidebar;
+  }
+
+  function rememberPageLang() {
+    if (langPref !== "auto") return;
+    const lang = detectPageLang();
+    if (!lang || lang === savedPageLang) return;
+    savedPageLang = lang;
+    chrome.storage.local.set({ xhPageLang: lang }).catch(() => {});
+  }
+
+  function applyDisplayPrefs() {
+    const nav = findNav();
+    const nativeRow = findNativeHistoryRow(nav);
+    if (nativeRow && nativeRow.id !== NAV_ID && !nativeRow.querySelector?.("#" + NAV_ID)) {
+      nativeRow.hidden = hideNativeHistory;
+      nativeRow.style.display = hideNativeHistory ? "none" : "";
+    }
+    const ours = document.getElementById(NAV_ID);
+    if (ours) {
+      const row = (nav && getNavRow(ours, nav)) || ours;
+      if (row.id !== nativeRow?.id) {
+        row.hidden = hideSidebar;
+        row.style.display = hideSidebar ? "none" : "";
+      }
+    }
   }
 
   function t(key, ...args) {
@@ -2102,21 +2149,85 @@
     try {
       const reply = await chrome.runtime.sendMessage({type:"xh:pro-badge"});
       if (reply?.status==="active" || reply?.status==="upgrade") status=reply.status;
+      replySync = reply?.sync || "off";
+      lastSyncAt = reply?.lastSync || null;
+      localCount = reply?.localCount || 0;
     } catch { /* Leave the Pro entry available without a cached plan. */ }
     if (current!==badgeRequest || page!==mountedPage) return;
     const button = page.querySelector("[data-xh-pro]");
-    const [active,upgrade] = proLabels[detectLang()] || proLabels.en;
-    const label = status==="active" ? active : status==="upgrade" ? upgrade : "Pro";
+    const [,upgrade] = proLabels[detectLang()] || proLabels.en;
+    const label = status==="upgrade" ? upgrade : "Pro";
+    const sync = replySync;
     button.dataset.xhPro = status;
-    button.title = status==="unknown" ? "X History Pro" : label;
+    button.dataset.xhSync = sync;
+    const syncText = syncCue(sync, lastSyncAt, localCount);
+    button.title = status==="unknown" ? "X History Pro" : `${label}${syncText ? " · " + syncText : ""}`;
     button.setAttribute("aria-label",button.title);
     button.querySelector("span").textContent = label;
+    const dot = button.querySelector("[data-xh-sync]");
+    if (dot) {
+      dot.hidden = status !== "active";
+      dot.dataset.xhSync = sync;
+    }
+  }
+  let replySync = "off", lastSyncAt = null, localCount = 0;
+  function syncCue(sync, lastSync, count) {
+    const when = lastSync ? new Date(lastSync).toLocaleString() : "";
+    if (sync === "syncing") return detectLang()==="zh" ? "同步中" : "Syncing";
+    if (sync === "off") return detectLang()==="zh" ? "同步已关闭" : "Sync off";
+    if (sync === "paused") return detectLang()==="zh" ? "同步已暂停" : "Sync paused";
+    if (sync === "synced") {
+      const base = detectLang()==="zh" ? "已同步" : "Synced";
+      return [base, when, count ? `${count}` : ""].filter(Boolean).join(" · ");
+    }
+    return "";
   }
   document.addEventListener("visibilitychange", refreshProBadge);
   window.addEventListener("pageshow", refreshProBadge);
   chrome.runtime.onMessage.addListener(msg=>{
     if (msg?.type==="xh:badge-changed") refreshProBadge();
   });
+
+  let legacyBannerDismissed = false;
+  function legacyBannerCopy(count, handle) {
+    const zh = detectLang() === "zh" || detectLang() === "zh-tw";
+    return {
+      text: zh
+        ? `发现 ${count} 条旧版历史记录（未分配账号）。`
+        : `Found ${count} older posts from before multi-account.`,
+      view: zh ? "查看旧版记录" : "View legacy archive",
+      claim: handle ? (zh ? `归入当前账号 @${handle}` : `Move to @${handle}`) : (zh ? "归入当前账号" : "Move to this account"),
+      dismiss: zh ? "稍后" : "Not now",
+      confirm: zh
+        ? `这些 1.3.1 旧版记录可能包含同一浏览器配置里其他 X 账号的帖子。全部归入${handle ? " @" + handle : "当前账号"}会把它们合并进该账号；如果此账号已开启 Pro 同步，这些帖子也会上传到云端。是否继续？`
+        : `This 1.3.1 archive may include posts from other X accounts used in this browser profile. Moving it into ${handle ? "@" + handle : "this account"} will merge all of those posts into that account, and upload them if Pro sync is enabled. Continue?`,
+    };
+  }
+  async function renderLegacyBanner(page, current, hasArchive) {
+    const banner = page.querySelector("[data-xh-legacy]");
+    if (!banner) return;
+    const show = hasArchive && current && historyScope !== "legacy" && !legacyBannerDismissed;
+    banner.hidden = !show;
+    if (!show) return;
+    const rows = await XHistoryStorage.getAll("legacy");
+    const account = (await XHistoryStorage.accounts()).find(({id}) => id === current);
+    const copy = legacyBannerCopy(rows.length, account?.handle);
+    banner.querySelector("[data-xh-legacy-text]").textContent = copy.text;
+    banner.querySelector("[data-xh-legacy-view]").textContent = copy.view;
+    banner.querySelector("[data-xh-legacy-claim]").textContent = copy.claim;
+    banner.querySelector("[data-xh-legacy-dismiss]").textContent = copy.dismiss;
+  }
+  async function claimLegacyHistory(page) {
+    const scope = XHistoryStorage.current();
+    if (!scope) return;
+    const account = (await XHistoryStorage.accounts()).find(({id}) => id === scope);
+    const copy = legacyBannerCopy(0, account?.handle);
+    if (!confirm(copy.confirm)) return;
+    const response = await chrome.runtime.sendMessage({ type: "xh:claim-legacy", scope });
+    if (!response?.ok) throw new Error(response?.error || "Could not move legacy history");
+    if (historyScope === "legacy") historyScope = "";
+    refreshPageList();
+  }
 
   function ensurePageShell() {
     let page = document.getElementById(PAGE_ID);
@@ -2140,7 +2251,7 @@
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
                 <path d="M10 2 12.5 7.4 18 8.2 14 12.2 15 18 10 15.2 5 18 6 12.2 2 8.2 7.5 7.4Z"/>
                 <path d="M3 10 8 15 17 5" stroke-width="3"/>
-              </svg><span>Pro</span>
+              </svg><span>Pro</span><i data-xh-sync hidden></i>
             </button>
             <button type="button" class="xh-clear-btn" data-xh-reset hidden>${escapeHtml(t("resetFilters"))}</button>
             <button type="button" class="xh-clear-btn" data-xh-clear hidden>
@@ -2149,6 +2260,14 @@
           </div>
           <div data-xh-paused hidden role="status">${escapeHtml(t("paused"))}</div>
           <div data-xh-full hidden role="status">${escapeHtml(t("storageFull"))}</div>
+          <div data-xh-legacy hidden role="status">
+            <p data-xh-legacy-text></p>
+            <div class="xh-legacy-actions">
+              <button type="button" class="xh-clear-btn" data-xh-legacy-view></button>
+              <button type="button" class="xh-clear-btn" data-xh-legacy-claim></button>
+              <button type="button" class="xh-clear-btn" data-xh-legacy-dismiss></button>
+            </div>
+          </div>
           <div class="xh-tools">
             <div class="xh-search">
               <svg class="xh-search-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -2298,6 +2417,23 @@
     page.addEventListener("click", async (e) => {
       if (e.target.closest("[data-xh-pro]")) {
         if (e.isTrusted) await chrome.runtime.sendMessage({ type: "xh:open-pro" });
+        return;
+      }
+      if (e.target.closest("[data-xh-legacy-view]")) {
+        if (!e.isTrusted) return;
+        changeScope("legacy");
+        refreshPageList();
+        return;
+      }
+      if (e.target.closest("[data-xh-legacy-dismiss]")) {
+        if (!e.isTrusted) return;
+        legacyBannerDismissed = true;
+        page.querySelector("[data-xh-legacy]").hidden = true;
+        return;
+      }
+      if (e.target.closest("[data-xh-legacy-claim]")) {
+        if (!e.isTrusted) return;
+        await claimLegacyHistory(page);
         return;
       }
       if (e.target.closest("[data-xh-reset]")) {
@@ -2690,6 +2826,7 @@
       return refreshPageList();
     }
     page.querySelector("[data-xh-full]").hidden = !xHistoryFull;
+    await renderLegacyBanner(page, current, hasArchive);
     const matches = matchingItems(all);
     // During a search the hidden category must not silently limit results.
     // Keep the browsing selection intact for when the query is cleared.
@@ -2893,6 +3030,8 @@
       historyListPainted = true;
       sampleTheme();
       refreshPageList();
+      refreshProBadge();
+      chrome.runtime.sendMessage({ type: "xh:sync-pull" }).catch(() => {});
     }
     if (document.title !== t("docTitle")) document.title = t("docTitle");
   }
@@ -3408,6 +3547,7 @@
           nativeRow.after(row);
         }
       }
+      applyDisplayPrefs();
       return;
     }
 
@@ -3482,6 +3622,7 @@
 
     setNavActive(isHistoryRoute() || historyViewActive);
     syncNavLabelVisibility();
+    applyDisplayPrefs();
   }
 
   // ——— Boot ———
@@ -3534,6 +3675,14 @@
   }
 
   function boot() {
+    loadUiPrefs().then(() => {
+      rememberPageLang();
+      applyDisplayPrefs();
+      if (mountedPage) {
+        applyPageChrome(mountedPage);
+        refreshProBadge();
+      }
+    }).catch(() => {});
     observedAccount = lastIdentifiedAccount = XHistoryStorage.current();
     window.addEventListener("xh-account-change", accountChanged);
     // Migrate old fake route / non-home history hash → /home#xh-history
@@ -3554,12 +3703,26 @@
     else scheduleRecord();
 
     chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local") return;
+      if (changes.xhLang || changes.xhPageLang || changes.xhHideNativeHistory || changes.xhHideSidebar) {
+        if (changes.xhLang) langPref = changes.xhLang.newValue === "zh" || changes.xhLang.newValue === "en" ? changes.xhLang.newValue : "auto";
+        if (changes.xhPageLang) savedPageLang = changes.xhPageLang.newValue || "";
+        if (changes.xhHideNativeHistory) hideNativeHistory = !!changes.xhHideNativeHistory.newValue;
+        if (changes.xhHideSidebar) hideSidebar = !!changes.xhHideSidebar.newValue;
+        applyDisplayPrefs();
+        applyNavLabelText();
+        if (mountedPage) {
+          applyPageChrome(mountedPage);
+          refreshProBadge();
+          refreshPageList(false);
+        }
+      }
       if (
-        area === "local" &&
-        (Object.keys(changes).some(key => key.startsWith("xHistory") || key === "xhAccounts")) &&
+        (Object.keys(changes).some(key => key.startsWith("xHistory") || key === "xhAccounts" || key.startsWith("xhJournal"))) &&
         (historyViewActive || isHistoryRoute())
       ) {
         refreshPageList(false);
+        refreshProBadge();
       }
     });
 
