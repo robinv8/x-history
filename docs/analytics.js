@@ -8,11 +8,22 @@
   const settings = document.getElementById("analyticsSettings");
   const allow = document.getElementById("analyticsAllow");
   const decline = document.getElementById("analyticsDecline");
+  if (!panel || !settings || !allow || !decline) return;
   let active = false;
   let loaded = false;
+  let gtmLoaded = false;
 
   function gtag() {
     window.dataLayer.push(arguments);
+  }
+
+  function loadGtm() {
+    if (gtmLoaded) return;
+    gtmLoaded = true;
+    // Exact GTM snippet, injected only after Analytics settings consent.
+    const script = document.createElement("script");
+    script.text = "(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':\nnew Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],\nj=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=\n'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);\n})(window,document,'script','dataLayer','GTM-W8Q5MQDM');";
+    document.head.append(script);
   }
 
   function event(name, params = {}) {
@@ -22,6 +33,7 @@
   function start() {
     loaded = true;
     window.dataLayer = window.dataLayer || [];
+    loadGtm();
     gtag("consent", "default", {
       analytics_storage: "granted",
       ad_storage: "denied",
@@ -78,9 +90,9 @@
   window.addEventListener("storage", e => {
     if (e.key === key || e.key === null) apply(e.newValue);
   });
-  document.getElementById("storeCta").addEventListener("click", () => event("store_click", { placement: "hero" }));
-  document.getElementById("storeCta2").addEventListener("click", () => event("store_click", { placement: "footer" }));
-  document.querySelector(".try").addEventListener("click", () => event("demo_click"));
+  document.getElementById("storeCta")?.addEventListener("click", () => event("store_click", { placement: "hero" }));
+  document.getElementById("storeCta2")?.addEventListener("click", () => event("store_click", { placement: "footer" }));
+  document.querySelector(".try")?.addEventListener("click", () => event("demo_click"));
 
   let choice;
   try { choice = localStorage.getItem(key); } catch {}

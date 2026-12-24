@@ -641,3 +641,115 @@ footer span {
     display: none;
   }
 }
+body.blog a {
+  text-underline-offset: 4px;
+}
+body.blog main a {
+  text-decoration: underline;
+}
+body.blog header .brand,
+body.blog nav a,
+body.blog .source,
+body.blog footer a {
+  text-decoration: none;
+}
+body.blog nav a:hover,
+body.blog footer a:hover {
+  text-decoration: underline;
+}
+.blog-main {
+  padding: 64px 0 88px;
+  max-width: 760px;
+}
+.blog-kicker {
+  margin: 0 0 14px;
+  color: #68685f;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.blog-main h1 {
+  font-size: clamp(40px, 5.4vw, 64px);
+  margin-bottom: 22px;
+}
+.blog-lead,
+.article-body p,
+.article-body li {
+  color: #52524c;
+  font-size: 18px;
+  line-height: 1.65;
+}
+.blog-list {
+  list-style: none;
+  padding: 0;
+  margin: 42px 0 0;
+}
+.blog-list li {
+  list-style: none;
+  padding: 0;
+  border: 0;
+}
+.blog-card {
+  display: block;
+  padding: 28px 30px;
+  background: #fffefa;
+  border: 2px solid var(--ink);
+  border-radius: 17px;
+  box-shadow: 5px 6px var(--ink);
+  text-decoration: none !important;
+}
+.blog-card:hover {
+  transform: translateY(-2px);
+}
+.blog-card h2 {
+  font-size: clamp(28px, 3.4vw, 38px);
+  margin: 0 0 12px;
+}
+.blog-card p {
+  margin: 0;
+}
+.article-body h2 {
+  font-size: clamp(28px, 3.2vw, 36px);
+  margin: 42px 0 14px;
+}
+.article-body p {
+  margin: 0 0 18px;
+}
+.article-body ul,
+.article-body ol {
+  margin: 0 0 18px;
+  padding-left: 1.3rem;
+}
+.article-body li {
+  list-style: disc;
+  padding: 0 0 8px;
+  border: 0;
+  font-size: 18px;
+}
+.article-body ol li {
+  list-style: decimal;
+}
+.article-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  background: #f2f2ed;
+  border-radius: 6px;
+  padding: 0.1em 0.35em;
+}
+.article-body hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 42px 0;
+}
+.article-body strong {
+  color: var(--ink);
+}
+@media (max-width: 800px) {
+  .blog-main {
+    padding: 40px 0 64px;
+  }
+  .blog-card {
+    padding: 22px 20px;
+  }
+}
