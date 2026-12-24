@@ -72,12 +72,14 @@ test("legacy rows survive migration and simultaneous tab writes merge metadata",
   assert.equal(older.visitedAt, 20);
   assert.equal(older.firstSeenAt, 10);
   assert.equal(older.actions.viewedAt, 40);
-  assert.equal(rows.at(-1).id, "99");
-  assert.equal(tab.snapshot().xHistory, undefined);
+  assert.equal(rows.some(row => row.id === "99"), false);
+  assert.equal(tab.snapshot().xHistory[0].id, "99");
   await Promise.all([a.remove(2), b.upsert(post(3))]);
-  assert.deepEqual(structuredClone(await a.getAll()).map(row => row.id), ["3", "1", "99"]);
+  assert.deepEqual(structuredClone(await a.getAll()).map(row => row.id), ["3", "1"]);
+  assert.equal((await a.getAll("legacy"))[0].id, "99");
   await b.clear();
   assert.equal((await a.getAll()).length, 0);
+  assert.equal((await a.getAll("legacy"))[0].id, "99");
 });
 
 test("does not evict by count even past 2000 entries", async () => {

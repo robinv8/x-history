@@ -1,11 +1,27 @@
 "use strict";
 
-const zh = chrome.i18n.getUILanguage().startsWith("zh");
+let langPref = "auto";
+let pageLang = "";
+let zh = false;
 const t = (en, cn) => zh ? cn : en;
 const app = document.querySelector("#app");
 const notice = document.querySelector("#notice");
-document.documentElement.lang = zh ? "zh-Hans" : "en";
-document.querySelector("#history").textContent = t("Local History ↗", "本地历史 ↗");
+const langSelect = document.querySelector("#xh-lang");
+
+function applyLang() {
+  const resolved = xhResolveLang(langPref, pageLang, chrome.i18n.getUILanguage());
+  zh = resolved === "zh" || String(resolved).startsWith("zh");
+  document.documentElement.lang = zh ? "zh-Hans" : "en";
+  document.querySelector("#history").textContent = t("Local History ↗", "本地历史 ↗");
+  if (langSelect) langSelect.value = langPref;
+}
+
+async function loadLang() {
+  const data = await chrome.storage.local.get(["xhLang","xhPageLang"]);
+  langPref = xhLangPref(data.xhLang);
+  pageLang = data.xhPageLang || "";
+  applyLang();
+}
 
 let state;
 let selectedScope = null;
@@ -92,8 +108,9 @@ function login() {
     <h1>${t("Your history across devices", "换台电脑，接着看")}</h1>
     <p>${t("Back up posts you’ve seen on X and find them again on any computer with X History Pro.", "使用 X History Pro 备份看过的帖子，在另一台安装了插件的电脑上也能找回。")}</p>
     <div class="summary">
-      <div class="row">${cloud}<strong>${t("Cloud sync is off", "云同步未开启")}</strong></div>
-      <p>${t(`This browser holds ${state.localCount} posts. Signing in is free. History stays local until you choose to sync.`, `此浏览器保存了 ${state.localCount} 条记录。登录免费，主动开启同步后才会上传历史。`)}</p>
+      <div class="row">${cloud}<strong>${t("Cloud sync", "云同步")}</strong></div>
+      <p>${t("Pro syncs your X history to Cloudflare; you can pause or turn off any account anytime.", "Pro 会将你的 X 历史同步到 Cloudflare；你可以随时暂停或关闭任一账号的同步。")}</p>
+      <p>${t(`This browser holds ${state.localCount} posts. Signing in is free.`, `此浏览器保存了 ${state.localCount} 条记录。登录免费。`)}</p>
     </div>
     <form data-form="request">
       <label>${t("Email address", "邮箱地址")}
@@ -123,7 +140,7 @@ function plans() {
       <h2>${t("Upgrade to Pro", "升级到 Pro")}</h2>
       ${staging ? `<span class="tag">${t("Test mode · No charge", "测试模式 · 不会扣款")}</span>` : ""}
     </div>
-    <p>${t("Back up your X history and find posts on another computer. After payment, choose what to upload and turn on sync when you’re ready.", "云端备份 X 浏览历史，换台电脑也能找回看过的帖子。付款后由你选择上传范围，手动开启同步。")}</p>
+    <p>${t("Back up your X history and find posts on another computer. Pro syncs your X history to Cloudflare; you can pause or turn off any account anytime.", "云端备份 X 浏览历史，换台电脑也能找回看过的帖子。Pro 会将你的 X 历史同步到 Cloudflare；你可以随时暂停或关闭任一账号的同步。")}</p>
     <div class="plan-grid" role="radiogroup" aria-label="${t("Billing cycle", "计费周期")}">
       ${plan("monthly", t("Monthly", "月付"), "1.99", t("Billed every month", "每月扣款一次"))}
       ${plan("yearly", t("Yearly", "年付"), live ? "11.99" : "14.99", t("Billed once a year", "每年扣款一次"))}
@@ -156,39 +173,43 @@ function accountPicker() {
 
 function syncPanel() {
   if (state.scope==="legacy") return `<p>${t("Older history has no verified X account. It stays separate and won’t be uploaded.","旧版记录无法确认所属 X 账号，已独立归档，不会上传。")}</p>`;
+  if (state.needsMergeConfirm) return `<section>
+    <h2>${t("Local history from another Pro account", "本地历史来自另一个 Pro 账号")}</h2>
+    <p>${t("This browser still has local history from a previous Pro sign-in. Choose whether to merge it into the current Pro account.", "此浏览器仍保留上一次 Pro 登录留下的本地历史。请选择是否合并到当前 Pro 账号。")}</p>
+    <div class="actions">
+      ${button("enable", t("Merge local history", "合并本地历史"), "primary")}
+      ${button("cloud-only", t("Use cloud history only", "仅使用云端历史"))}
+    </div>
+  </section>`;
   if (!state.scope || state.scope!==state.activeScope) return `<p>${t(
-    "Sync paused. Open X and sign in to this account. Make sure all X tabs show the same account.",
-    "同步已暂停。请打开 X 并登录对应账号，确保所有 X 标签页显示同一账号。")}</p>
+    "Sync paused. Open X and sign in to this account. Make sure active X tabs show the same account.",
+    "同步已暂停。请打开 X 并登录对应账号，确保当前可用的 X 标签页显示同一账号。")}</p>
     ${state.mode!=="off"?button("disable",t("Turn off sync","关闭同步")):""}`;
 
   const enabled = state.mode !== "off";
-  const mode = state.mode === "all" ? t("Existing and future posts", "已有和今后浏览的帖子") : t("Posts viewed after setup", "开启后浏览的帖子");
-  const controls = enabled ? `
-    <div class="summary">
-      <div class="row">${cloud}<strong>${state.pro ? t("Sync on", "同步已开启") : t("Sync paused", "同步已暂停")}</strong></div>
-      <p>${mode}</p>
-      <small>${state.lastSync ? t("Last synced ", "上次同步 ") + date(state.lastSync) : t("Waiting for the first sync", "等待首次同步")} · ${t(`${state.pending} pending`, `${state.pending} 条待同步`)}</small>
-      ${state.error ? `<p class="error">${esc(explain(state.error))}</p>` : ""}
-      <div class="actions">
-        ${state.pro ? button("sync", t("Sync now", "立即同步"), "primary") : ""}
-        ${button("disable", t("Turn off sync", "关闭同步"))}
-      </div>
-    </div>` : "";
-  if (!state.pro || enabled) return controls;
-  return `<form data-form="enable">
+  return `<div class="summary">
+    <div class="sync-toggle">
+      <div class="row">${cloud}<strong>${t("Cloud sync", "云同步")}: ${enabled ? t("On", "开") : t("Off", "关")}</strong></div>
+      <label class="display-option"><input type="checkbox" data-sync-toggle ${enabled ? "checked" : ""} ${state.pro ? "" : "disabled"}>
+        <span>${enabled ? t("On", "开") : t("Off", "关")}</span></label>
+    </div>
+    <small>${state.lastSync ? t("Last synced ", "上次同步 ") + date(state.lastSync) : t("Waiting for the first sync", "等待首次同步")} · ${t(`${state.pending} pending`, `${state.pending} 条待同步`)}</small>
     ${state.error ? `<p class="error">${esc(explain(state.error))}</p>` : ""}
-    <h2>${t("Turn on cloud sync", "开启云同步")}</h2>
-    ${state.deferredDeletes ? `<p role="status">${t(
-      `${state.deferredDeletes} pending deletions from your last session will be applied first if this is the same cloud library.`,
-      `上次有 ${state.deferredDeletes} 条删除操作未同步。如果云端历史未被清空，重新开启后会先处理这些删除。`
-    )}</p>` : ""}
-    <p>${t("Choose what to upload for this X account. Both choices download its cloud history.", "仅同步所选 X 账号。两种方式都会下载此账号已有的云端历史。")}</p>
-    ${option("mode", "future", t("New activity only", "仅同步今后浏览的帖子"), t("Revisiting an old post uploads a new record.", "再次浏览旧帖会上传新的浏览记录。"))}
-    ${option("mode", "all", t("Include existing history", "包含已有历史"), t(`Upload all ${state.localCount} local posts and future activity.`, `上传本地全部 ${state.localCount} 条记录及今后浏览的帖子。`))}
-    <p>${t("Cloudflare stores the numeric X account ID, post IDs, authors, text excerpts, media types, timestamps and interactions. Sync is not end-to-end encrypted.", "X 账号数字 ID、帖子 ID、作者、文字摘要、媒体类型、时间和互动会存储在 Cloudflare，未采用端到端加密。")}</p>
-    <p>${t("Deleting synced history also removes it from the cloud and your other synced devices.", "删除同步记录时，云端及其他同步设备上的对应记录也会删除。")}</p>
-    <div class="actions">${submit("enable", t("Agree and enable sync", "同意并开启同步"))}</div>
-  </form>`;
+    <div class="actions">
+      ${enabled && state.pro ? button("sync", t("Sync now", "立即同步"), "primary") : ""}
+    </div>
+  </div>`;
+}
+
+function displaySettings() {
+  return `<section>
+    <h2>${t("Display", "显示设置")}</h2>
+    <label class="display-option"><input type="checkbox" data-pref="xhHideNativeHistory">
+      <span>${t("Hide X’s native History tab", "隐藏 X 原生「历史」入口")}</span></label>
+    <label class="display-option"><input type="checkbox" data-pref="xhHideSidebar">
+      <span>${t("Hide X History sidebar button", "隐藏 X History 侧栏入口")}</span></label>
+    <p>${t("History keeps recording in the background. Use the toolbar icon to open Local History.", "历史仍会在后台继续记录。可用工具栏图标打开本地历史。")}</p>
+  </section>`;
 }
 
 function account() {
@@ -230,7 +251,15 @@ function message(text = "", error = false) {
 
 function render() {
   if (selectedScope && selectedScope!==state?.scope) selectedScope=null;
-  app.innerHTML = !state ? button("state", t("Retry", "重试")) : state.user ? account() : login();
+  app.innerHTML = (!state ? button("state", t("Retry", "重试")) : state.user ? account() : login()) + displaySettings();
+  fillPrefs();
+}
+
+async function fillPrefs() {
+  const data = await chrome.storage.local.get(["xhHideNativeHistory","xhHideSidebar"]);
+  for (const input of app.querySelectorAll("[data-pref]")) {
+    input.checked = !!data[input.dataset.pref];
+  }
 }
 
 function feedback(text) {
@@ -364,7 +393,7 @@ async function act(action, params = {}, silent = false) {
         if (silent) message(explain("account_changed"), true);
       } else if (state.user && next.pro && !state.pro) {
         trackCheckout(null);
-        message(t("Pro is active. Choose what you’d like to sync.", "Pro 已开通。请选择要同步的范围。"));
+        message(t("Pro is active. Cloud sync is on for this X account unless you turn it off.", "Pro 已开通。除非你关闭，否则此 X 账号的云同步已开启。"));
       }
       state = next;
       render();
@@ -411,6 +440,27 @@ app.addEventListener("change", event => {
     act("state");
   }
   if (event.target.name === "plan") selectedPlan = event.target.value;
+  if (event.target.matches("[data-pref]")) {
+    chrome.storage.local.set({[event.target.dataset.pref]: event.target.checked});
+  }
+  if (event.target.matches("[data-sync-toggle]")) {
+    act(event.target.checked ? "enable" : "disable", event.target.checked ? {mode:"all"} : {});
+  }
+});
+langSelect?.addEventListener("change", async () => {
+  langPref = xhLangPref(langSelect.value);
+  await chrome.storage.local.set({xhLang: langPref});
+  applyLang();
+  render();
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes.xhLang || changes.xhPageLang) {
+    if (changes.xhLang) langPref = xhLangPref(changes.xhLang.newValue);
+    if (changes.xhPageLang) pageLang = changes.xhPageLang.newValue || "";
+    applyLang();
+    if (state) render();
+  }
 });
 app.addEventListener("submit", event => {
   event.preventDefault();
@@ -458,4 +508,4 @@ setInterval(() => {
   }
   else if (!checkout) act("state", {}, true);
 }, 5000);
-act("state").then(resume);
+loadLang().then(()=>act("state")).then(resume);

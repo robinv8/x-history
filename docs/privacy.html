@@ -87,9 +87,10 @@
         on this device. It has no Pro account or cloud sync.
         <p>The details below describe <strong>X History 1.5.0</strong>.
         Local history and on-device
-        search are free. Pro is an optional paid subscription. Signing in or
-        paying does not turn on sync. You choose whether to upload history
-        separately for each X account on each device.</p>
+        search are free. Pro is an optional paid subscription. After Pro is
+        active, cloud sync turns on for the current X account unless you turn
+        it off on this device. Unassigned legacy records are not uploaded
+        until you explicitly move them into an account.</p>
       </div>
 
       <h2>1. Who we are</h2>
@@ -183,10 +184,10 @@
       </p>
       <p>
         <strong>Cloud sync.</strong> One Pro subscription covers multiple X accounts.
-        Enable sync separately for each X account on each device.
-        New activity only includes future visits, even to previously seen posts.
-        You can also choose to upload existing records. Both choices download
-        only the selected X account’s cloud history. Anyone signed in to the
+        After Pro is active, sync turns on for the current X account unless
+        you turn it off on this device. Sync merges that account’s local and
+        cloud history. Unassigned legacy records stay local until you
+        explicitly move them into an account. Anyone signed in to the
         same Pro account can access its cloud libraries. The numeric X ID
         selects a library and does not prove ownership of an X account.
         When you request an export or deletion for a specific X account,
@@ -305,7 +306,7 @@
           登录时，Cloudflare Workers、D1 和 Email Service 处理邮箱、验证码和账号信息。系统使用邮箱和 IP 地址的带密钥哈希值限制请求。验证码十分钟有效，登录会话、账号信息、订阅状态和云端历史库标识保存在扩展自己的 IndexedDB 中。会话有效期为 30 天，可提前失效。Pro 提供可选的月付和年付订阅。订阅时会向 Creem 发送邮箱、所选方案及结账标识，由 Creem 处理付款和续费。扩展不收集银行卡号。我们使用客户、订阅、交易标识和付款或退款状态管理权益。Creem 不接收浏览历史。
         </p>
         <p>
-          登录或付款不会自动开启同步。一份 Pro 订阅可用于多个 X 账号，每台设备按 X 账号分别授权。你可以只上传今后的浏览活动（包括重访旧帖），也可以包含已有历史。两种选择都只下载所选 X 账号的云端记录。登录同一 Pro 账号的人可访问该账号下的各云端历史库。扩展通过 HTTPS 向 Cloudflare 服务发送所选 X 账号的数字 ID、帖子 ID、作者、文字摘要、媒体类型、浏览与互动时间和互动类型，用于备份和跨设备同步。不会上传媒体文件和头像网址。同步未采用端到端加密，服务端可读取记录。
+          Pro 开通后，当前 X 账号会开启云同步，除非你在此设备上关闭。一份 Pro 订阅可用于多个 X 账号，每个账号可单独开关同步。未分配的旧版记录会留在本机，直到你明确归入某个账号。登录同一 Pro 账号的人可访问该账号下的各云端历史库。扩展通过 HTTPS 向 Cloudflare 服务发送所选 X 账号的数字 ID、帖子 ID、作者、文字摘要、媒体类型、浏览与互动时间和互动类型，用于备份和跨设备同步。不会上传媒体文件和头像网址。同步未采用端到端加密，服务端可读取记录。
         </p>
         <p>
           storage 用于保存本地历史、偏好和待同步变更。webNavigation 用于识别 X 站内跳转，忽略无关导航。x.com 和 twitter.com 的站点访问权限用于显示本地历史、识别账号并读取帖子和互动信息。offscreen 用于在后台通过内置 WebAssembly 运行时执行本机搜索。alarms 用于到期刷新 Pro 标识及授权后定期同步。api.x-history.robinren.me 权限用于账号、订阅和云端操作。

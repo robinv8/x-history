@@ -9,6 +9,17 @@ function xhHistoryKey(id) {
   return "xHistory:" + id;
 }
 
+function xhLangPref(value) {
+  return value === "zh" || value === "en" ? value : "auto";
+}
+function xhResolveLang(pref, pageLang, uiLang) {
+  const chosen = xhLangPref(pref);
+  if (chosen !== "auto") return chosen;
+  const raw = String(pageLang || uiLang || "en").toLowerCase();
+  if (raw.startsWith("zh")) return "zh";
+  return raw.split("-")[0] || "en";
+}
+
 // Only the signed-in account switcher identifies the viewer. Never infer
 // ownership from a post author, route, or an avatar in the timeline.
 let modernViewer = null;

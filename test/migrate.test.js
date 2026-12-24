@@ -27,7 +27,7 @@ function environment(seed = {}) {
   };
   const event = { addListener() {} };
   const chrome = {
-    storage: { local }, runtime, tabs: { sendMessage: async () => active },
+    storage: { local }, runtime, tabs: { sendMessage: async () => active, query: async () => [{ id: 1 }] },
     webNavigation: { onHistoryStateUpdated: event, onCompleted: event, onCommitted: event },
   };
   const worker = vm.createContext({
@@ -49,6 +49,8 @@ function environment(seed = {}) {
   open.snapshot = () => structuredClone(store);
   open.identify = (id = active, handle = "demo") =>
     runtime.sendMessage({ type: "xh:account", id, handle });
+  open.claim = (scope = active) =>
+    runtime.sendMessage({ type: "xh:claim-legacy", scope });
   return open;
 }
 
@@ -65,23 +67,20 @@ const post = (id, extra = {}) => ({
   ...extra,
 });
 
-test("fresh 1.3.1 upgrade migrates xHistory into the signed-in account", async () => {
+test("fresh 1.3.1 upgrade keeps xHistory unassigned even with one signed-in account", async () => {
   const open = environment({
     xHistory: { status: [post(11, { visitedAt: 30 }), post(10, { visitedAt: 20 })] },
   });
   const tab = open();
   await open.identify();
   const local = open.snapshot();
-  assert.equal(local.xHistory, undefined);
-  assert.deepEqual(local["xHistory:123"].status.map(row => row.id), ["11", "10"]);
-  assert.deepEqual(structuredClone(await tab.getAll()).map(row => row.id), ["11", "10"]);
-  assert.equal((await tab.getAll("legacy")).length, 0);
-  await open.identify();
-  assert.equal(open.snapshot().xHistory, undefined);
-  assert.equal((await tab.getAll()).length, 2);
+  assert.deepEqual(local.xHistory.status.map(row => row.id), ["11", "10"]);
+  assert.equal(local["xHistory:123"], undefined);
+  assert.equal((await tab.getAll()).length, 0);
+  assert.deepEqual(structuredClone(await tab.getAll("legacy")).map(row => row.id), ["11", "10"]);
 });
 
-test("1.5.0 upgrade merges overlapping and distinct posts into the current account", async () => {
+test("explicit claim merges overlapping and distinct posts into the current account", async () => {
   const open = environment({
     xhAccounts: { "123": "demo" },
     xHistory: { status: [
@@ -95,6 +94,9 @@ test("1.5.0 upgrade merges overlapping and distinct posts into the current accou
   });
   const tab = open();
   await open.identify();
+  assert.equal(open.snapshot().xHistory.status.length, 2);
+  const claimed = await open.claim();
+  assert.equal(claimed.ok, true);
   const rows = structuredClone(await tab.getAll());
   assert.deepEqual(rows.map(row => row.id), ["3", "1", "2"]);
   assert.equal(rows[1].visitedAt, 50);
@@ -104,57 +106,29 @@ test("1.5.0 upgrade merges overlapping and distinct posts into the current accou
   assert.equal(rows[1].actions.likedAt, 50);
   assert.equal(rows[1].actions.openedAt, 40);
   assert.equal(open.snapshot().xHistory, undefined);
+  const again = await open.claim();
+  assert.equal(again.value.moved, 0);
 });
 
-test("multiple local accounts keep the legacy archive unmerged", async () => {
-  const open = environment({
-    xhAccounts: { "123": "demo", "456": "other" },
-    xHistory: { status: [post(9, { title: "legacy post" })] },
-    "xHistory:123": { status: [post(1)] },
-    "xHistory:456": { status: [post(2)] },
-  });
-  const tab = open();
-  await open.identify();
-  const local = open.snapshot();
-  assert.equal(local.xHistory.status[0].id, "9");
-  assert.deepEqual(local["xHistory:123"].status.map(row => row.id), ["1"]);
-  assert.deepEqual(structuredClone(await tab.getAll("legacy")).map(row => row.id), ["9"]);
-  assert.equal((await tab.getAll()).some(row => row.id === "9"), false);
-});
-
-test("legacy stays archived when the only scoped library belongs to another account", async () => {
-  const open = environment({
-    xhAccounts: { "456": "other" },
-    xHistory: { status: [post(9)] },
-    "xHistory:456": { status: [post(2)] },
-  });
-  const tab = open();
-  await open.identify("123");
-  assert.equal(open.snapshot().xHistory.status[0].id, "9");
-  assert.equal((await tab.getAll("123")).length, 0);
-});
-
-test("migration is serialized with concurrent writes and stays idempotent", async () => {
+test("claim stays serialized with concurrent writes", async () => {
   const open = environment({
     xHistory: { status: [post(1, { visitedAt: 10, sources: ["detail"] })] },
   });
   const a = open(), b = open();
+  await open.identify();
   await Promise.all([
-    open.identify(),
+    open.claim(),
     a.upsert(post(1, { visitedAt: 20 }), { source: "like", at: 20 }),
     b.upsert(post(2), { at: 30 }),
-    open.identify(),
   ]);
   const rows = structuredClone(await a.getAll());
   assert.deepEqual(rows.map(row => row.id), ["2", "1"]);
   assert.deepEqual(rows[1].sources.sort(), ["detail", "like"]);
   assert.equal(open.snapshot().xHistory, undefined);
-  await open.identify();
-  assert.deepEqual(structuredClone(await a.getAll()).map(row => row.id), ["2", "1"]);
 });
 
 for (const mode of ["all", "future", "off"]) {
-  test("Pro journal after legacy migration when sync mode is " + mode, async () => {
+  test("Pro journal after explicit legacy claim when sync mode is " + mode, async () => {
     const journal = mode === "off" ? undefined : {
       mode, owner: "alice", epoch: "library", cursor: 0, counter: 0,
       managed: { "3": true }, pending: {}, deferred: [],
@@ -167,6 +141,8 @@ for (const mode of ["all", "future", "off"]) {
     });
     open();
     await open.identify();
+    assert.equal(open.snapshot().xHistory.status.length, 2);
+    await open.claim();
     const local = open.snapshot();
     assert.equal(local.xHistory, undefined);
     assert.deepEqual(local["xHistory:123"].status.map(row => row.id), ["3", "1", "2"]);

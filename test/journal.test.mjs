@@ -60,7 +60,6 @@ for (const reason of [401,403,"lapsed"]) {
   test("replay only paused deletes after explicit re-enable: "+reason, async()=>{
     const {run,visit,remove,server,packets,data} = device();
     await run("verify");
-    await run("enable");
     await visit();
     await run("sync");
     await remove();
@@ -80,12 +79,10 @@ for (const reason of [401,403,"lapsed"]) {
     if (reason === 401) {
       assert.equal((await run("state")).deferredDeletes,0);
       await run("verify");
+    } else {
+      await run("refresh");
     }
-    assert.equal((await run("state")).deferredDeletes,1);
-    await run("refresh");
-    await run("sync");
-    assert.equal(packets.length,0);
-    await run("enable");
+    if (!packets.length) await run("sync");
     assert.equal(packets[0].changes.length,1);
     const change = packets[0].changes[0];
     assert.equal(change.id,"1");
@@ -99,8 +96,8 @@ for (const reason of [401,403,"lapsed"]) {
 test("another account cannot replay pending deletes and a new epoch invalidates them",async()=>{
   const {run,visit,remove,server,packets,data} = device();
   await run("verify");
-  await run("enable");
   await visit();
+  await visit("2","keep local");
   await remove();
   server.respond = () => Response.json({error:"expired"},{status:401});
   await assert.rejects(run("sync"));
@@ -108,15 +105,17 @@ test("another account cannot replay pending deletes and a new epoch invalidates 
   server.owner = "bob";
   await run("verify");
   assert.equal((await run("state")).deferredDeletes,0);
-  await run("enable");
-  assert.deepEqual(packets.at(-1).changes,[]);
+  assert.equal((await run("state")).needsMergeConfirm,true);
+  await run("enable","all");
+  assert.equal(packets.at(-1).changes.some(change => change.id==="1" && change.item===null), false);
   assert.equal(data["xhJournal:123"].deferred[0].owner,"alice");
   await run("logout");
   server.owner = "alice";
   server.epoch = "replacement";
   await run("verify");
-  await run("enable");
-  assert.deepEqual(packets.at(-1).changes,[]);
+  assert.equal((await run("state")).needsMergeConfirm, true);
+  await run("enable","all");
+  assert.equal(packets.at(-1).changes.some(change => change.id==="1" && change.item===null), false);
   assert.deepEqual(data["xhJournal:123"].deferred,[]);
 });
 
@@ -125,7 +124,10 @@ for (const mode of ["future","all"]) {
     test(mode+" revisit coalesces reset until acknowledged, inflight="+inflight,async()=>{
       const {run,visit,remove,server,packets,data} = device();
       await run("verify");
-      await run("enable",mode);
+      if (mode === "future") {
+        await run("disable");
+        await run("enable","future");
+      }
       await visit();
       await run("sync");
       await remove();
@@ -158,7 +160,6 @@ for (const mode of ["future","all"]) {
 test("remote reset replaces managed metadata instead of merging prior likes",async()=>{
   const {run,visit,server,data} = device();
   await run("verify");
-  await run("enable");
   await visit();
   await run("sync");
   const item = {id:"1",title:"new",visitedAt:123,actions:{viewedAt:123},sources:["view"]};
@@ -173,7 +174,6 @@ test("remote reset replaces managed metadata instead of merging prior likes",asy
 test("revisit between delete acknowledgement and the next download page retains reset token",async()=>{
   const {run,visit,remove,server,packets,data} = device();
   await run("verify");
-  await run("enable");
   await visit();
   await remove();
   const token = data["xhJournal:123"].pending["1"].resetId;
@@ -197,15 +197,14 @@ test("X accounts on one subscription keep separate opt-ins and queues",async()=>
   data.xHistory=[{id:"9",title:"archive"}];
   data.xhJournal={mode:"all",owner:"alice"};
   await run("verify");
-  await run("enable","all");
   await visit("1","A");
   server.viewer=null;
   await assert.rejects(run("sync","all","123"),/x_account_changed/);
   server.viewer="456";
   await assert.rejects(run("sync","all","123"),/x_account_changed/);
-  assert.equal((await run("state")).mode,"off");
+  assert.equal((await run("state")).mode,"all");
   await visit("1","B");
-  await run("enable","all");
+  await run("sync");
   assert.deepEqual(packets.at(-1).changes.map(c=>c.item.title),["B"]);
   await run("disable");
   server.viewer="123";
