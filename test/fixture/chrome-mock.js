@@ -3,7 +3,8 @@
 
   const now = Date.now();
   const store = {
-    xHistory: {
+    xhAccounts: {"123":"fixture"},
+    "xHistory:123": {
       status: [
         {
           id: "111",
@@ -46,11 +47,20 @@
   };
 
   const changeListeners = [];
+  let writeQueue = Promise.resolve();
 
   window.chrome = {
     runtime: {
       onMessage: { addListener() {} },
-      sendMessage() {},
+      // The fixture runs without a service worker. Use the same local store
+      // as the worker, bypassing the content script's messaging facade.
+      async sendMessage(message) {
+        if (message.type === "xh:account") { store.xhAccounts[message.id]=message.handle; return; }
+        if (message.type !== "xh:write") return;
+        const result = writeQueue.then(() => xhScoped(message.scope)[message.method](...message.args));
+        writeQueue = result.catch(() => {});
+        return { ok: true, value: await result };
+      },
     },
     storage: {
       local: {

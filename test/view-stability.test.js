@@ -191,13 +191,11 @@ describe("content.js mount contract", () => {
   it("does not rebuild the list from delayed open/sync callbacks", () => {
     const open = sliceFn("openHistoryPage", "syncHistoryViewWithRoute");
     const sync = sliceFn("syncHistoryViewWithRoute", "onUrlMaybeChanged");
-    assert.match(open, /scheduleLayoutHistoryPage/);
-    assert.match(sync, /scheduleLayoutHistoryPage/);
+    assert.match(open, /scrollHistoryTop/);
+    assert.match(sync, /showHistoryPage/);
     assert.doesNotMatch(open, /setTimeout\([^)]*showHistoryPage/);
     assert.doesNotMatch(sync, /setTimeout\([^)]*showHistoryPage/);
-    // relayout callback itself must not remount
-    const relayout = open.slice(open.indexOf("const relayout"));
-    assert.doesNotMatch(relayout, /showHistoryPage\(/);
+    assert.doesNotMatch(open, /showHistoryPage\(/);
   });
 
   it("paints the list only on the first mount of a given overlay", () => {
@@ -207,11 +205,10 @@ describe("content.js mount contract", () => {
     assert.match(show, /!existed \|\| !historyListPainted/);
   });
 
-  it("does not strip aria-current from X's own nav links", () => {
-    const setNav = sliceFn("setNavActive", "ensurePageShell");
-    assert.doesNotMatch(
-      setNav,
-      /querySelectorAll\('nav\[role="navigation"\] a\[aria-current="page"\]'\)/,
-    );
+  it("limits native selection changes to the history rail and restores on exit", () => {
+    const mask = sliceFn("maskNativeSelection", "ensurePageShell");
+    assert.match(mask, /nav\.querySelectorAll/);
+    assert.match(mask, /link\.setAttribute\("aria-current", "page"\)/);
+    assert.match(sliceFn("leaveHistoryPage", "plainClick"), /setNavActive\(false\)/);
   });
 });

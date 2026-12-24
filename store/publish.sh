@@ -16,6 +16,7 @@ for arg in "$@"; do
       echo "Usage: ./store/publish.sh [--upload-only|--publish-only]"
       exit 0
       ;;
+    *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
 
@@ -36,6 +37,13 @@ need() {
   fi
 }
 
+if [[ "$UPLOAD_ONLY" == 1 && "$PUBLISH_ONLY" == 1 ]]; then
+  echo "Choose one publish mode." >&2
+  exit 2
+fi
+
+# Applies to upload-only and publish-only too. This never calls the store.
+python3 store/release.py live
 need EXTENSION_ID
 need CLIENT_ID
 need CLIENT_SECRET
@@ -75,6 +83,7 @@ if [[ ! -f "$ZIP" ]]; then
   exit 1
 fi
 
+python3 store/release.py check
 echo "→ Uploading $ZIP …"
 run_cli upload --source "$ZIP"
 

@@ -14,25 +14,12 @@
     error: "",
   };
 
-  const origInnerHTML = Object.getOwnPropertyDescriptor(
-    Element.prototype,
-    "innerHTML",
-  );
-  Object.defineProperty(Element.prototype, "innerHTML", {
-    get() {
-      return origInnerHTML.get.call(this);
-    },
-    set(value) {
-      if (this.getAttribute && this.getAttribute("data-xh-list") !== null) {
-        result.listWrites += 1;
-      }
-      return origInnerHTML.set.call(this, value);
-    },
-    configurable: true,
-  });
-
+  // Count actual list paints for both HTML and fragment-based rendering.
   const mo = new MutationObserver((mutations) => {
     for (const m of mutations) {
+      if (m.target.hasAttribute?.("data-xh-list") && m.addedNodes.length) {
+        result.listWrites += 1;
+      }
       for (const n of m.addedNodes) {
         if (n.id === "x-history-page") result.pageMounts += 1;
       }
@@ -68,13 +55,14 @@
       const search = page.querySelector("[data-xh-search]");
       if (!search) throw new Error("Search input missing");
       search.focus();
-      search.value = "Bob";
-      search.dispatchEvent(new Event("input", { bubbles: true }));
+      // Exercise Chromium's editing path. Page-dispatched input events
+      // cannot initiate a local history search.
+      document.execCommand("insertText", false, "Bob");
       await sleep(250);
       result.cellsAfterSearch = page.querySelectorAll(".xh-cell").length;
 
-      search.value = "";
-      search.dispatchEvent(new Event("input", { bubbles: true }));
+      search.select();
+      document.execCommand("delete");
       await sleep(250);
       result.cellsAfterClear = page.querySelectorAll(".xh-cell").length;
 

@@ -1,0 +1,8 @@
+# Local Wrangler only. Generate a random secret (openssl rand -hex 32).
+AUTH_SECRET=
+LOCAL_EMAIL_OUTBOX=1
+CREEM_API_KEY=
+CREEM_WEBHOOK_SECRET=
+CREEM_PRODUCT_MONTHLY=
+CREEM_PRODUCT_YEARLY=
+CREEM_MODE=test

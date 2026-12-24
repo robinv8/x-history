@@ -1,0 +1,23 @@
+{
+  "name": "x-history-pro-staging",
+  "main": "index.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["17 3 * * *"] },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "x-history-pro-staging",
+    "database_id": "1da6a152-9cce-406c-a570-3b3b3af4da05",
+    "migrations_dir": "migrations"
+  }],
+  "send_email": [{
+    "name": "EMAIL",
+    "allowed_sender_addresses": ["login@x-history.robinren.me"]
+  }],
+  "vars": {
+    "XH_STAGE": "staging",
+    "CREEM_MODE": "test",
+    "EMAIL_FROM": "login@x-history.robinren.me"
+  }
+}

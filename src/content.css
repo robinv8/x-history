@@ -1,6 +1,7 @@
-/* ========== X History — overlay (layout-agnostic) ========== */
-
-/* No longer hide X's primaryColumn children — that broke Chat / full-width layouts. */
+:root[data-xh-starting] :is(main,[role=main],[data-testid="primaryColumn"])
+  > :not(#x-history-page):not(aside):not([role=complementary]) {
+  visibility: hidden !important;
+}
 
 /* ——— Nav ——— */
 
@@ -13,11 +14,26 @@
 
 #x-history-nav-item.xh-nav-active,
 #x-history-nav-item .xh-label-active {
-  font-weight: 700;
+  font-weight: 700 !important;
+}
+
+/* Keep both of XDS's icon layers in the grid, changing only their opacity.
+   The original link styles resume as soon as the overlay is dismissed. */
+nav a[data-xh-masked] .text-headline2,
+nav a[data-xh-masked] .font-bold,
+#x-history-nav-item:not(.xh-nav-active) [data-xh-label] {
+  font-weight: 400 !important;
+}
+:is(nav a[data-xh-masked], #x-history-nav-item) span.col-start-1.row-start-1.transition-opacity:has(svg) {
+  opacity: 1 !important;
+}
+:is(nav a[data-xh-masked], #x-history-nav-item) span.col-start-1.row-start-1.transition-opacity:has(svg)
+  ~ span.col-start-1.row-start-1.transition-opacity:has(svg) {
+  opacity: 0 !important;
 }
 
 /* Row wrapper (when we clone nav > div > a) */
-nav[role="navigation"] > *:has(#x-history-nav-item) {
+nav > *:has(> #x-history-nav-item) {
   margin-right: 0 !important;
   margin-inline-end: 0 !important;
 }
@@ -26,17 +42,28 @@ nav[role="navigation"] > *:has(#x-history-nav-item) {
   margin: 0 !important;
 }
 
-/* ——— Overlay page (positioned in JS over the content region) ——— */
+/* X keeps fetching when its virtual feed measures zero. Park the native
+   tree outside the viewport with measurable dimensions, out of layout
+   and inaccessible to clicks and focus. Only history scrolls in the page. */
+:is(main,[role=main],[data-testid="primaryColumn"]):has(> #x-history-page:not([hidden]))
+  > :not(#x-history-page):not(aside):not([role=complementary]) {
+  position: fixed !important;
+  top: 200vh !important;
+  width: min(100vw, var(--x-main-column-width, 600px)) !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 
 #x-history-page.xh-page {
   color: var(--xh-text, #e7e9ea);
   background-color: var(--xh-bg, #000);
   font-family: TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, Helvetica, Arial, sans-serif;
-  /* Match X primary column vertical rules (left + right) */
-  border-left: 1px solid var(--xh-border, #2f3336);
-  border-right: 1px solid var(--xh-border, #2f3336);
-  /* position/size set inline by layoutHistoryPage() */
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  flex: 1 0 auto;
+  box-sizing: border-box;
 }
 
 #x-history-page .xh-page-inner {
@@ -69,47 +96,6 @@ nav[role="navigation"] > *:has(#x-history-nav-item) {
 #x-history-page.xh-scrolled .xh-top {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
-
-@keyframes xhPageIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* Only play the fade on the first mount. A perpetual animation on .xh-page
-   retriggers if the node is re-inserted or if style writes restart it. */
-#x-history-page[data-xh-fresh].xh-page {
-  animation: xhPageIn 0.15s ease-out;
-}
-
-@keyframes xhRowIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-#x-history-page[data-xh-fresh] .xh-stream > * {
-  animation: xhRowIn 0.28s cubic-bezier(0.2, 0.7, 0.3, 1) both;
-}
-
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(2) { animation-delay: 25ms; }
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(3) { animation-delay: 50ms; }
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(4) { animation-delay: 75ms; }
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(5) { animation-delay: 100ms; }
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(6) { animation-delay: 125ms; }
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(7) { animation-delay: 150ms; }
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(8) { animation-delay: 175ms; }
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(9) { animation-delay: 200ms; }
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(10) { animation-delay: 225ms; }
-#x-history-page[data-xh-fresh] .xh-stream > *:nth-child(n+11) { animation-delay: 250ms; }
 
 #x-history-page .xh-top-row {
   display: flex;
@@ -616,3 +602,189 @@ nav[role="navigation"] > *:has(#x-history-nav-item) {
     opacity: 0.7;
   }
 }
+
+/* Search and optional filters follow the host theme, including date pickers. */
+#x-history-page .xh-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px;
+}
+
+#x-history-page .xh-tools .xh-search {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+}
+
+#x-history-page [data-xh-toggle] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--xh-border);
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+#x-history-page [data-xh-toggle]:hover,
+#x-history-page [data-xh-toggle][aria-expanded=true] {
+  background: var(--xh-hover);
+  color: var(--xh-accent);
+}
+
+#x-history-page [data-xh-toggle].is-active {
+  color: var(--xh-bg);
+  background: var(--xh-text);
+}
+
+#x-history-page #xh-fields:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 16px 0;
+  color-scheme: var(--xh-scheme);
+}
+
+#x-history-page #xh-fields label {
+  min-width: 0;
+  color: var(--xh-muted);
+  font-weight: 500;
+  line-height: 16px;
+  font-size: 12px;
+}
+
+#x-history-page #xh-fields :is(select, input) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  box-sizing: border-box;
+  height: 36px;
+  border: 1px solid var(--xh-border);
+  border-radius: 10px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--xh-text);
+  background-color: var(--xh-bg);
+}
+
+#x-history-page #xh-fields :is(select, input):focus,
+#x-history-page [data-xh-toggle]:focus-visible {
+  outline: 2px solid var(--xh-accent);
+  outline-offset: 1px;
+}
+
+#x-history-page [data-xh-full] {
+  font-size: 14px;
+  line-height: 1.4;
+  background: rgb(255 173 31 / 14%);
+  margin: 0 16px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+#x-history-page [data-xh-more] {
+  display: block;
+  margin: 12px auto;
+}
+
+@media (max-height: 570px) {
+  #x-history-page .xh-top {
+    position: static;
+  }
+}
+
+@media (max-width: 400px) {
+  #x-history-page #xh-fields :is(input, select) {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+}
+
+#x-history-page .xh-top-row { flex-wrap: wrap; row-gap: 2px; }
+#x-history-page .xh-title-wrap { flex-wrap: wrap; }
+#x-history-page [data-xh-pro] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  background: var(--xh-text, #e7e9ea);
+  color: var(--xh-bg, #000);
+  border-radius: 999px;
+  white-space: nowrap;
+  font-weight: 750;
+}
+#x-history-page [data-xh-pro="upgrade"] {
+  background: #0862bf;
+  color: white;
+}
+#x-history-page [data-xh-pro="active"] {
+  background: #ffcf39;
+  color: #191500;
+  border-color: #d39d00;
+}
+#x-history-page [data-xh-pro]:hover { filter: brightness(.92); }
+#x-history-page [data-xh-pro] svg { flex: none; color: inherit; }
+#x-history-page [data-xh-pro="active"] svg path:first-child,
+#x-history-page [data-xh-pro]:not([data-xh-pro="active"]) svg path:last-child { display: none; }
+@media (max-width: 520px) {
+  #x-history-page [data-xh-pro] { font-size: 13px; padding: 7px 9px; }
+}
+
+#x-history-page #xh-fields .xh-scope-option:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 14px;
+  color: var(--xh-text);
+  cursor: pointer;
+}
+#x-history-page #xh-fields .xh-scope-option input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--xh-accent);
+  cursor: pointer;
+}
+#x-history-page #xh-fields .xh-scope-option:first-child:has(+ [hidden]) {
+  grid-column: 1 / -1;
+}
+#x-history-page [data-xh-scope] {
+  color: var(--xh-accent);
+  font-weight: 600;
+  font-size: 13px;
+}
+#x-history-page [data-xh-paused] {
+  padding: 4px 16px 10px;
+  color: var(--xh-muted, #71767b);
+  font-size: 14px;
+}
+#x-history-page .xh-owner {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--xh-muted, #71767b);
+  overflow-wrap: anywhere;
+  margin-bottom: 3px;
+}
+
+#x-history-page .xh-filters[hidden] { display: none; }
+#x-history-page .xh-top:has(.xh-filters[hidden]) { padding-bottom: 10px; }
+#x-history-page [data-xh-ai-status] {
+  padding: 8px 18px 0;
+  color: var(--xh-muted);
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+#x-history-page [data-xh-ai-status][data-state=error] { color: #f4212e; }

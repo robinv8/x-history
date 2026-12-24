@@ -5,7 +5,7 @@
 const XHistoryViewStability = {
   /**
    * Signature of the visible list. Equal signatures mean the DOM rewrite can
-   * be skipped (rewriting retriggers [data-xh-fresh] entrance animations).
+   * be skipped to preserve existing rows and focus.
    */
   listSignature(items, extras) {
     const extra = extras || {};

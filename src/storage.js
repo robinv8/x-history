@@ -2,8 +2,60 @@
  * X History — local storage
  * Records post detail visits and list interactions (like / repost / reply / careful view).
  */
-const XH_STORAGE_KEY = "xHistory";
-const XH_MAX = 500;
+const validScope = id => typeof id === "string" && /^[1-9]\d{0,19}$/.test(id);
+function xhHistoryKey(id) {
+  if (id === "legacy") return "xHistory";
+  if (!validScope(id)) throw new Error("x_account_unknown");
+  return "xHistory:" + id;
+}
+
+// Only the signed-in account switcher identifies the viewer. Never infer
+// ownership from a post author, route, or an avatar in the timeline.
+let modernViewer = null;
+function sidebarHandle() {
+  const handles = new Set();
+  for (const menu of document.querySelectorAll('button[data-slot="xds-menu-trigger"]')) {
+    const sidebar = menu.parentElement?.parentElement;
+    if (!sidebar?.querySelector('nav a[href="/home"]')) continue;
+    for (const span of menu.querySelectorAll("span")) {
+      const match = /^@([a-z0-9_]{1,15})$/i.exec(span.textContent.trim());
+      if (!match) continue;
+      const handle = match[1].toLowerCase();
+      if ([...sidebar.querySelectorAll("nav a")].some(a=>a.origin===location.origin && a.pathname.toLowerCase()==="/"+handle))
+        handles.add(handle);
+    }
+  }
+  return handles.size===1 ? [...handles][0] : null;
+}
+function xhViewer() {
+  const menus = document.querySelectorAll('[data-testid="SideNav_AccountSwitcher_Button"]');
+  if (!menus.length) return modernViewer && modernViewer.handle===sidebarHandle() ? modernViewer : null;
+  const ids = new Set();
+  let handle = "";
+  for (const menu of menus) {
+    for (const node of menu.querySelectorAll('[data-testid^="UserAvatar-Container-"]')) {
+      const id = node.getAttribute("data-testid").slice("UserAvatar-Container-".length);
+      if (validScope(id)) ids.add(id);
+    }
+    handle = menu.textContent.match(/@([a-zA-Z0-9_]{1,15})\b/)?.[1] || "";
+  }
+  return ids.size === 1 ? {id:[...ids][0],handle} : null;
+}
+
+async function xhAccounts() {
+  const {xhAccounts = {}, xHistory} = await chrome.storage.local.get(["xhAccounts","xHistory"]);
+  const list = Object.entries(xhAccounts).filter(([id])=>validScope(id)).map(([id,handle])=>({id,handle}));
+  if ((xHistory?.status || xHistory)?.length) list.push({id:"legacy",handle:""});
+  return list;
+}
+function xhScoped(id) {
+  xhHistoryKey(id);
+  return {...xhLocalStore,scope:id};
+}
+
+function normalizeMedia(media) {
+  return ["photo", "video"].filter((tag) => Array.isArray(media) && media.includes(tag));
+}
 
 /** Known source tags (stable for UI / filter). */
 const XH_SOURCES = {
@@ -24,11 +76,12 @@ const XH_ACTION_KEYS = {
   bookmark: "bookmarkedAt",
 };
 
-const XHistoryStorage = {
+const xhLocalStore = {
   SOURCES: XH_SOURCES,
   ACTION_KEYS: XH_ACTION_KEYS,
 
   async getAll() {
+    const XH_STORAGE_KEY = xhHistoryKey(this.scope);
     const data = await chrome.storage.local.get(XH_STORAGE_KEY);
     const store = data[XH_STORAGE_KEY] || {};
     // migrate: older versions stored { status: [], list: [] } or bare array
@@ -39,10 +92,24 @@ const XHistoryStorage = {
     return list.map(normalizeItem);
   },
 
-  async saveAll(items) {
-    await chrome.storage.local.set({
-      [XH_STORAGE_KEY]: { status: items.map(normalizeItem) },
-    });
+  async saveAll(items, mutation) {
+    // Chrome enforces the byte quota atomically, including escaped UTF-8
+    // and any other keys. Reserve the warning key on every write (true is
+    // smaller than false), so it still fits after a rejected insert.
+    try {
+      const delta = mutation && globalThis.xhSyncDelta
+        ? await globalThis.xhSyncDelta(mutation,this.scope) : {};
+      await chrome.storage.local.set({
+        ...delta,
+        [xhHistoryKey(this.scope)]: { status: items.map(normalizeItem) },
+        xHistoryFull: false,
+      });
+    } catch (error) {
+      if (/quota|storage.*full/i.test(error.message)) {
+        await chrome.storage.local.set({ xHistoryFull: true });
+      }
+      throw error;
+    }
   },
 
   /**
@@ -99,6 +166,7 @@ const XHistoryStorage = {
       subtitle: subtitle || (author ? `@${author}` : ""),
       author,
       avatar,
+      media: normalizeMedia([...(existing?.media || []), ...normalizeMedia(item.media)]),
       visitedAt: shouldBump ? at : existing?.visitedAt || at,
       firstSeenAt,
       sources: [...sources],
@@ -114,17 +182,17 @@ const XHistoryStorage = {
       else filtered.unshift(next);
     }
 
-    await this.saveAll(filtered.slice(0, XH_MAX));
+    await this.saveAll(filtered, {type:"upsert", next, item, source, at});
     return next;
   },
 
   async remove(id) {
     const list = await this.getAll();
-    await this.saveAll(list.filter((x) => x.id !== String(id)));
+    await this.saveAll(list.filter((x) => x.id !== String(id)), {type:"remove", id:String(id)});
   },
 
   async clear() {
-    await this.saveAll([]);
+    await this.saveAll([], {type:"clear"});
   },
 };
 
@@ -139,6 +207,7 @@ function normalizeItem(raw) {
       avatar: "",
       visitedAt: 0,
       firstSeenAt: 0,
+      media: [],
       sources: [],
       actions: {},
     };
@@ -158,6 +227,7 @@ function normalizeItem(raw) {
     subtitle: raw.subtitle || "",
     author: raw.author || "",
     avatar: raw.avatar || "",
+    media: normalizeMedia(raw.media),
     visitedAt,
     firstSeenAt: Number(raw.firstSeenAt) || visitedAt || 0,
     sources,
@@ -182,4 +252,103 @@ function pickBetterAvatar(incoming, existing) {
   return a || b || "";
 }
 
-globalThis.XHistoryStorage = XHistoryStorage;
+// Reads stay local. Route mutations from all tabs through one worker queue.
+globalThis.XHistoryStorage = {
+  SOURCES:XH_SOURCES, ACTION_KEYS:XH_ACTION_KEYS,
+  current:()=>typeof document === "undefined" ? null : xhViewer()?.id || null,
+  accounts:xhAccounts,
+  async getAll(scope=this.current()) {
+    if (!scope) return [];
+    if (scope !== "all") return xhScoped(scope).getAll();
+    const accounts = await xhAccounts();
+    const groups = await Promise.all(accounts.map(async ({id}) =>
+      (await xhScoped(id).getAll()).map(row=>({...row,scope:id}))));
+    return groups.flat().sort((a,b)=>b.visitedAt-a.visitedAt);
+  },
+};
+if (typeof document !== "undefined" && globalThis.location?.protocol !== "chrome-extension:") {
+  let last = null, label = "";
+  function identify() {
+    const viewer = xhViewer();
+    const id = viewer?.id || null;
+    if (last !== id || label !== viewer?.handle) {
+      last = id;
+      label = viewer?.handle;
+      if (id) chrome.runtime.sendMessage({type:"xh:account",...viewer}).catch(()=>{});
+      window.dispatchEvent(new Event("xh-account-change"));
+    }
+    return id;
+  }
+  // New X has no numeric avatar marker. Recheck the single public ID
+  // field before a write/upload. Never use a handle as the storage key.
+  let previous = null, generation = 0, observedHandle;
+  function viewerId(value) {
+    return /^u(?:=|%3D)([1-9]\d{0,19})$/i.exec(value)?.[1];
+  }
+  async function resolveViewer() {
+    if (!globalThis.cookieStore || document.querySelectorAll('[data-testid="SideNav_AccountSwitcher_Button"]').length)
+      return identify();
+    const handle = sidebarHandle();
+    const version = ++generation;
+    let id;
+    if (handle) {
+      try {
+        const field = await cookieStore.get("twid");
+        id = viewerId(field?.value);
+      } catch { /* Keep recording paused. */ }
+    }
+    if (version!==generation) return null;
+    // Cookie and sidebar can change in either order, even in another tab.
+    const mismatch = previous && ((id===previous.id)!==(handle===previous.handle));
+    modernViewer = id && !mismatch && handle===sidebarHandle() ? {id,handle} : null;
+    if (modernViewer) previous = modernViewer;
+    return identify();
+  }
+  chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+    if (msg.type !== "xh:viewer") return;
+    resolveViewer().then(reply,()=>reply(null));
+    return true;
+  });
+  function updateViewer(force=false) {
+    const handle = globalThis.cookieStore ? sidebarHandle() : null;
+    if (force || handle!==observedHandle) {
+      observedHandle = handle;
+      modernViewer = null;
+      identify();
+      resolveViewer();
+    } else identify();
+  }
+  if (globalThis.cookieStore) {
+    cookieStore.addEventListener("change",event=>{
+      const fields = event.changed.filter(item=>item.name==="twid");
+      const deleted = event.deleted.some(item=>item.name==="twid");
+      if (!deleted && !fields.length) return;
+      // X renews the same cookie during hydration. Revalidate without
+      // first invalidating a still-matching, confirmed identity.
+      if (!deleted && fields.length===1 && modernViewer &&
+          viewerId(fields[0].value)===modernViewer.id && sidebarHandle()===modernViewer.handle) {
+        resolveViewer();
+      } else updateViewer(true);
+    });
+    window.addEventListener("focus",()=>resolveViewer());
+  }
+  let scheduled = false;
+  new MutationObserver(()=>{
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(()=>{ scheduled = false; updateViewer(); });
+  }).observe(document,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["data-testid","href","data-slot"]});
+  updateViewer();
+  async function write(method,scope,...args) {
+    if (method === "upsert" && !scope) return null;
+    xhHistoryKey(scope);
+    const response = await chrome.runtime.sendMessage({ type:"xh:write",method,scope,args });
+    if (!response?.ok) throw new Error(response?.error || "History write failed");
+    return response.value;
+  }
+  Object.assign(XHistoryStorage,{
+    upsert:(item,opts)=>write("upsert",identify(),item,opts),
+    remove:(id,scope=identify())=>write("remove",scope,id),
+    clear:(scope=identify())=>write("clear",scope),
+  });
+}

@@ -12,20 +12,29 @@
   let historyViewActive = false;
   let pollTimer = null;
   const pendingRecordTimers = [];
-  /** Prevent re-opening history while we clear #xh-history after side-nav click */
-  let exitHistoryLock = false;
+  let originalView = null;
+  let mountedPage = null;
   /** History panel search query */
   let searchQuery = "";
+  let historyScope = ""; // empty follows the signed-in X account
+  let identityGeneration = 0;
+  let observedAccount = null;
+  let lastIdentifiedAccount = null;
+  const rowOwners = new WeakMap();
   let searchDebounce = null;
+  let composingSearch = false;
   /** History panel source filter: "" | detail | like | repost | reply | view | bookmark */
   let sourceFilter = "";
+  const advanced = { author: "", media: "", from: "", to: "" };
+  const batchSize = 50;
+  let visibleLimit = batchSize;
+
   /** First successful list paint for the current overlay mount */
   let historyListPainted = false;
   /** Last rendered list signature — skip identical innerHTML rewrites */
   let listRenderSig = "";
   let refreshGen = 0;
-  /** Last overlay box that came from a real primary-column anchor */
-  let lastStableLayout = null;
+  let pauseTimer;
   let lastThemeSig = "";
 
   // Focus / capture runtime (accuracy-first)
@@ -51,11 +60,30 @@
 
   const I18N = {
     en: {
+      aiBusy: "Preparing local search…",
+      aiProgress: (done, total) => "Searching locally · " + done + " / " + total,
+      aiError: "Related matches unavailable. Press Enter to retry.",
+      account: "X account",
+      searchAccounts: "Search all accounts",
+      accounts: "All accounts",
+      archive: "Legacy archive",
+      paused: "Recording paused until X confirms your account.",
+      storageFull: "Storage full. Delete some history to keep recording.",
+      filters: "Filters",
+      author: "Author",
+      media: "Media",
+      photo: "Photos",
+      video: "Videos",
+      viewedFrom: "Viewed from",
+      viewedTo: "Through",
+      resetFilters: "Reset filters",
+      more: "Show more",
       nav: "Local History",
       title: "Local History",
       clear: "Clear",
       clearAria: "Clear history",
-      clearConfirm: "Clear all browsing history?",
+      clearConfirm: "Clear this account’s browsing history? If sync is on, this account’s synced history will also be cleared on other devices.",
+      loadError: "Could not load history. Please refresh the page.",
       emptyTitle: "No history yet",
       emptyDesc:
         "Posts you open, like, repost, reply to, or carefully read will show up here.",
@@ -74,7 +102,7 @@
       sourceBookmark: "Saved",
       emptySearchTitle: "No results",
       emptySearchDesc: "Try a different name or keyword.",
-      searchPlaceholder: "Search history",
+      searchPlaceholder: "Search history or describe a post",
       searchAria: "Search history",
       remove: "Remove from history",
       noTitle: "(No title)",
@@ -92,11 +120,30 @@
       itemsCount: (n) => `${n} ${n === 1 ? "post" : "posts"}`,
     },
     zh: {
+      aiBusy: "正在准备本地搜索…",
+      aiProgress: (done, total) => "正在本机搜索 · " + done + " / " + total,
+      aiError: "暂时无法查找相关帖子，按回车重试。",
+      account: "X 账号",
+      searchAccounts: "搜索全部账号",
+      accounts: "全部账号",
+      archive: "旧版归档",
+      paused: "暂未识别当前 X 账号，已暂停记录。",
+      storageFull: "本地空间已满，请删除部分历史记录以继续记录。",
+      filters: "筛选",
+      author: "作者",
+      media: "媒体",
+      photo: "图片",
+      video: "视频",
+      viewedFrom: "浏览起始日",
+      viewedTo: "截止日",
+      resetFilters: "重置筛选",
+      more: "加载更多",
       nav: "本地历史",
       title: "本地历史",
       clear: "清空",
       clearAria: "清空历史",
-      clearConfirm: "清空全部浏览历史？",
+      clearConfirm: "清空此账号的浏览历史？若已开启同步，其他设备上此账号的同步记录也会被清空。",
+      loadError: "无法加载历史记录，请刷新页面重试。",
       emptyTitle: "还没有历史记录",
       emptyDesc:
         "打开详情、点赞、转发、回复，或认真读过的帖会出现在这里。",
@@ -115,7 +162,7 @@
       sourceBookmark: "藏",
       emptySearchTitle: "没有匹配结果",
       emptySearchDesc: "试试其他用户名或关键词。",
-      searchPlaceholder: "搜索历史",
+      searchPlaceholder: "搜索历史，或描述你记得的内容",
       searchAria: "搜索历史",
       remove: "从历史中移除",
       noTitle: "(无标题)",
@@ -133,11 +180,30 @@
       itemsCount: (n) => `${n} 条`,
     },
     "zh-tw": {
+      aiBusy: "正在準備本機搜尋…",
+      aiProgress: (done, total) => "正在本機搜尋 · " + done + " / " + total,
+      aiError: "暫時無法尋找相關貼文，按 Enter 重試。",
+      account: "X 帳號",
+      searchAccounts: "搜尋所有帳號",
+      accounts: "所有帳號",
+      archive: "舊版封存",
+      paused: "尚未辨識目前的 X 帳號，已暫停記錄。",
+      storageFull: "本機空間已滿，請刪除部分歷史紀錄以繼續記錄。",
+      filters: "篩選",
+      author: "作者",
+      media: "媒體",
+      photo: "圖片",
+      video: "影片",
+      viewedFrom: "瀏覽起始日",
+      viewedTo: "截止日",
+      resetFilters: "重設篩選",
+      more: "載入更多",
       nav: "本機紀錄",
       title: "本機紀錄",
       clear: "清除",
       clearAria: "清除紀錄",
-      clearConfirm: "清除全部瀏覽紀錄？",
+      clearConfirm: "清除此帳號的瀏覽紀錄？若已開啟同步，其他裝置上此帳號的同步紀錄也會被清除。",
+      loadError: "無法載入歷史紀錄，請重新整理頁面。",
       emptyTitle: "尚無紀錄",
       emptyDesc:
         "開啟詳情、按讚、轉發、回覆，或認真讀過的貼文會出現在這裡。",
@@ -156,7 +222,7 @@
       sourceBookmark: "藏",
       emptySearchTitle: "沒有符合的結果",
       emptySearchDesc: "試試其他使用者名稱或關鍵字。",
-      searchPlaceholder: "搜尋紀錄",
+      searchPlaceholder: "搜尋紀錄，或描述你記得的內容",
       searchAria: "搜尋紀錄",
       remove: "從紀錄中移除",
       noTitle: "(無標題)",
@@ -174,11 +240,26 @@
       itemsCount: (n) => `${n} 則`,
     },
     ja: {
+      account: "X アカウント",
+      searchAccounts: "すべてのアカウントを検索",
+      accounts: "すべてのアカウント",
+      archive: "以前の履歴",
+      paused: "アカウントを確認するまで記録を一時停止します。",
+      storageFull: "空き容量がありません。記録を続けるには履歴の一部を削除してください。",
+      filters: "絞り込み",
+      author: "投稿者",
+      media: "メディア",
+      photo: "画像",
+      video: "動画",
+      viewedFrom: "閲覧開始日",
+      viewedTo: "終了日",
+      resetFilters: "条件をリセット",
+      more: "さらに表示",
       nav: "ローカル履歴",
       title: "ローカル履歴",
       clear: "消去",
       clearAria: "履歴を消去",
-      clearConfirm: "閲覧履歴をすべて消去しますか？",
+      clearConfirm: "このアカウントの閲覧履歴を消去しますか？ 同期が有効な場合、他のデバイスの同期済み履歴も消去されます。",
       emptyTitle: "履歴はまだありません",
       emptyDesc:
         "開いた・いいね・リポスト・返信・しっかり読んだポストがここに表示されます。",
@@ -215,11 +296,26 @@
       itemsCount: (n) => `${n} 件`,
     },
     ko: {
+      account: "X 계정",
+      searchAccounts: "모든 계정 검색",
+      accounts: "모든 계정",
+      archive: "이전 기록",
+      paused: "계정이 확인될 때까지 기록을 일시 중지합니다.",
+      storageFull: "저장 공간이 가득 찼습니다. 계속 기록하려면 일부 기록을 삭제하세요.",
+      filters: "필터",
+      author: "작성자",
+      media: "미디어",
+      photo: "사진",
+      video: "동영상",
+      viewedFrom: "조회 시작일",
+      viewedTo: "종료일",
+      resetFilters: "필터 초기화",
+      more: "더 보기",
       nav: "로컬 기록",
       title: "로컬 기록",
       clear: "지우기",
       clearAria: "기록 지우기",
-      clearConfirm: "모든 방문 기록을 지울까요?",
+      clearConfirm: "이 계정의 방문 기록을 지울까요? 동기화가 켜져 있으면 다른 기기의 동기화된 기록도 삭제됩니다.",
       emptyTitle: "기록이 없습니다",
       emptyDesc:
         "열거나 좋아요·리포스트·답글·꼼꼼히 읽은 게시물이 여기에 표시됩니다.",
@@ -256,11 +352,26 @@
       itemsCount: (n) => `${n}개`,
     },
     es: {
+      account: "Cuenta de X",
+      searchAccounts: "Buscar en todas las cuentas",
+      accounts: "Todas las cuentas",
+      archive: "Archivo anterior",
+      paused: "Registro en pausa hasta identificar tu cuenta de X.",
+      storageFull: "Almacenamiento lleno. Borra parte del historial para seguir guardando.",
+      filters: "Filtros",
+      author: "Autor",
+      media: "Multimedia",
+      photo: "Fotos",
+      video: "Vídeos",
+      viewedFrom: "Visto desde",
+      viewedTo: "Hasta",
+      resetFilters: "Restablecer filtros",
+      more: "Ver más",
       nav: "Historial local",
       title: "Historial local",
       clear: "Borrar",
       clearAria: "Borrar historial",
-      clearConfirm: "¿Borrar todo el historial?",
+      clearConfirm: "¿Borrar el historial de esta cuenta? Si la sincronización está activada, también se borrará el historial sincronizado de tus demás dispositivos.",
       emptyTitle: "Aún no hay historial",
       emptyDesc:
         "Aparecerán posts que abras, des con me gusta, repostees, respondas o leas con atención.",
@@ -297,11 +408,26 @@
       itemsCount: (n) => `${n} posts`,
     },
     fr: {
+      account: "Compte X",
+      searchAccounts: "Rechercher dans tous les comptes",
+      accounts: "Tous les comptes",
+      archive: "Anciennes archives",
+      paused: "Enregistrement suspendu en attendant l’identification du compte X.",
+      storageFull: "Stockage plein. Supprimez des éléments pour continuer à enregistrer.",
+      filters: "Filtres",
+      author: "Auteur",
+      media: "Média",
+      photo: "Photos",
+      video: "Vidéos",
+      viewedFrom: "Vu à partir du",
+      viewedTo: "Jusqu’au",
+      resetFilters: "Réinitialiser",
+      more: "Voir plus",
       nav: "Historique local",
       title: "Historique local",
       clear: "Effacer",
       clearAria: "Effacer l’historique",
-      clearConfirm: "Effacer tout l’historique ?",
+      clearConfirm: "Effacer l’historique de ce compte ? Si la synchronisation est active, l’historique synchronisé sur vos autres appareils sera aussi effacé.",
       emptyTitle: "Pas encore d’historique",
       emptyDesc:
         "Les posts ouverts, aimés, repostés, auxquels vous répondez ou que vous lisez apparaîtront ici.",
@@ -338,11 +464,26 @@
       itemsCount: (n) => `${n} posts`,
     },
     de: {
+      account: "X-Konto",
+      searchAccounts: "Alle Konten durchsuchen",
+      accounts: "Alle Konten",
+      archive: "Altes Archiv",
+      paused: "Aufzeichnung pausiert, bis dein X-Konto erkannt wird.",
+      storageFull: "Speicher voll. Lösche einige Einträge, um weiter aufzuzeichnen.",
+      filters: "Filter",
+      author: "Autor",
+      media: "Medien",
+      photo: "Fotos",
+      video: "Videos",
+      viewedFrom: "Angesehen ab",
+      viewedTo: "Bis",
+      resetFilters: "Zurücksetzen",
+      more: "Mehr anzeigen",
       nav: "Lokaler Verlauf",
       title: "Lokaler Verlauf",
       clear: "Löschen",
       clearAria: "Verlauf löschen",
-      clearConfirm: "Gesamten Verlauf löschen?",
+      clearConfirm: "Verlauf dieses Kontos löschen? Bei aktiver Synchronisierung wird auch der synchronisierte Verlauf auf anderen Geräten gelöscht.",
       emptyTitle: "Noch kein Verlauf",
       emptyDesc:
         "Geöffnete, gelikte, repostete, beantwortete oder aufmerksam gelesene Posts erscheinen hier.",
@@ -379,11 +520,26 @@
       itemsCount: (n) => `${n} Posts`,
     },
     pt: {
+      account: "Conta do X",
+      searchAccounts: "Pesquisar em todas as contas",
+      accounts: "Todas as contas",
+      archive: "Arquivo anterior",
+      paused: "Registro pausado até identificar sua conta do X.",
+      storageFull: "Armazenamento cheio. Exclua parte do histórico para continuar gravando.",
+      filters: "Filtros",
+      author: "Autor",
+      media: "Mídia",
+      photo: "Fotos",
+      video: "Vídeos",
+      viewedFrom: "Visto desde",
+      viewedTo: "Até",
+      resetFilters: "Redefinir filtros",
+      more: "Mostrar mais",
       nav: "Histórico local",
       title: "Histórico local",
       clear: "Limpar",
       clearAria: "Limpar histórico",
-      clearConfirm: "Limpar todo o histórico?",
+      clearConfirm: "Limpar o histórico desta conta? Com a sincronização ativa, o histórico sincronizado nos outros dispositivos também será apagado.",
       emptyTitle: "Ainda sem histórico",
       emptyDesc:
         "Posts que você abrir, curtir, repostar, responder ou ler com atenção aparecem aqui.",
@@ -420,11 +576,26 @@
       itemsCount: (n) => `${n} posts`,
     },
     ru: {
+      account: "Аккаунт X",
+      searchAccounts: "Искать во всех аккаунтах",
+      accounts: "Все аккаунты",
+      archive: "Архив",
+      paused: "Запись приостановлена до определения аккаунта X.",
+      storageFull: "Хранилище заполнено. Удалите часть истории, чтобы продолжить запись.",
+      filters: "Фильтры",
+      author: "Автор",
+      media: "Медиа",
+      photo: "Фото",
+      video: "Видео",
+      viewedFrom: "Просмотрено с",
+      viewedTo: "По",
+      resetFilters: "Сбросить фильтры",
+      more: "Показать ещё",
       nav: "Локальная история",
       title: "Локальная история",
       clear: "Очистить",
       clearAria: "Очистить историю",
-      clearConfirm: "Очистить всю историю?",
+      clearConfirm: "Очистить историю этого аккаунта? При включённой синхронизации история на других устройствах тоже будет очищена.",
       emptyTitle: "Истории пока нет",
       emptyDesc:
         "Здесь появятся посты, которые вы открыли, лайкнули, сделали репост, ответили или внимательно прочитали.",
@@ -461,11 +632,26 @@
       itemsCount: (n) => `${n}`,
     },
     ar: {
+      account: "حساب X",
+      searchAccounts: "البحث في كل الحسابات",
+      accounts: "كل الحسابات",
+      archive: "الأرشيف السابق",
+      paused: "توقف التسجيل مؤقتًا حتى يتم التعرف على حساب X.",
+      storageFull: "مساحة التخزين ممتلئة. احذف بعض السجلات لمواصلة التسجيل.",
+      filters: "عوامل التصفية",
+      author: "المؤلف",
+      media: "الوسائط",
+      photo: "الصور",
+      video: "الفيديوهات",
+      viewedFrom: "شوهد من",
+      viewedTo: "حتى",
+      resetFilters: "إعادة ضبط الفلاتر",
+      more: "عرض المزيد",
       nav: "السجل المحلي",
       title: "السجل المحلي",
       clear: "مسح",
       clearAria: "مسح السجل",
-      clearConfirm: "هل تريد مسح كل السجل؟",
+      clearConfirm: "هل تريد مسح سجل هذا الحساب؟ إذا كانت المزامنة مفعّلة، فسيتم حذف السجل المتزامن على أجهزتك الأخرى أيضًا.",
       emptyTitle: "لا يوجد سجل بعد",
       emptyDesc:
         "ستظهر هنا المنشورات التي تفتحها أو تعجب بها أو تعيد نشرها أو ترد عليها أو تقرأها بتمعن.",
@@ -546,11 +732,10 @@
     if (!root) return;
     const label = t("nav");
     root.querySelectorAll("[data-xh-label]").forEach((el) => {
-      el.textContent = label;
+      if (el.textContent !== label) el.textContent = label;
     });
-    if (root.tagName === "A") root.setAttribute("aria-label", label);
     root.setAttribute("aria-label", label);
-    const link = root.tagName === "A" ? root : root.querySelector("a");
+    const link = root.querySelector("a");
     if (link) link.setAttribute("aria-label", label);
   }
 
@@ -639,7 +824,7 @@
     const body = document.body;
     if (!body) return;
 
-    const primary = document.querySelector('[data-testid="primaryColumn"]');
+    const primary = findPrimaryColumn();
     const bg =
       firstOpaqueBg(primary) ||
       firstOpaqueBg(body) ||
@@ -647,7 +832,7 @@
       "rgb(255, 255, 255)";
 
     const textEl =
-      document.querySelector('nav[role="navigation"] a span') ||
+      document.querySelector('nav a[href="/home"] span') ||
       document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"] span') ||
       document.querySelector("main span") ||
       body;
@@ -703,6 +888,7 @@
 
     const tokens = {
       "--xh-bg": bg,
+      "--xh-scheme": isDark ? "dark" : "light",
       "--xh-text": textColor,
       "--xh-muted": muted,
       "--xh-border": border,
@@ -862,38 +1048,59 @@
     return offset;
   }
 
-  /**
-   * Resolve tweet id/author from an article card (list or detail).
-   * Prefers the status time-link, then any /status/ link that isn't media-only.
-   */
-  function parseStatusFromArticle(article) {
-    if (!article) return null;
+  const POST_TEXT = '[data-testid="tweetText"], div[dir="auto"].text-body.whitespace-pre-wrap';
+  const QUOTED = '[data-testid="quoteTweet"], blockquote, [data-slot="quoted-post"]';
+  function ownsNode(article, node) {
+    return node.closest("article") === article && !node.closest(QUOTED);
+  }
 
-    const timeLink = article.querySelector('a[href*="/status/"] time')?.closest("a");
-    if (timeLink) {
-      const p = parseStatus(timeLink.getAttribute("href") || "");
-      if (p) return p;
+  function isPromoted(article) {
+    const ad = '[data-testid="placementTracking"], [data-testid="promotedIndicator"], [data-promoted="true"], [data-slot="ad"]';
+    if (article.closest(ad) || article.querySelector(ad)) return true;
+    for (const el of article.querySelectorAll('span, [aria-label="Ad"], [aria-label="广告"]')) {
+      if (!el.childElementCount && /^(Ad|Promoted|Sponsored|广告|廣告|推广|推廣)$/i.test(
+        (el.getAttribute("aria-label") || el.textContent).trim()
+      ) && !el.closest(POST_TEXT) && ownsNode(article,el)) return true;
     }
+    return false;
+  }
 
-    const anchors = article.querySelectorAll('a[href*="/status/"]');
-    let fallback = null;
-    for (const a of anchors) {
-      const href = a.getAttribute("href") || "";
-      if (/\/status\/\d+\/(photo|video|analytics)/i.test(href)) {
-        const p = parseStatus(href.replace(/\/(photo|video|analytics).*$/i, ""));
-        if (p && !fallback) fallback = p;
-        continue;
-      }
-      const p = parseStatus(href);
-      if (p) return p;
+  function parseStatusFromArticle(article, includePromoted = false) {
+    if (!article || (!includePromoted && isPromoted(article))) return null;
+    // XDS puts the permalink in the byline or a direct link overlay.
+    // Never infer the outer post from a quoted post, an inline link or a reply.
+    const links = article.querySelectorAll('a[href*="/status/"]');
+    let timed = null, fallback = null;
+    for (const a of links) {
+      if (a.origin !== location.origin || !ownsNode(article,a) || a.closest(POST_TEXT)) continue;
+      const parsed = parseStatus(a.pathname);
+      if (!parsed) continue;
+      if (a.matches(".x-middot-group a.x-link") && /^\/\w+\/status\/\d+\/?$/.test(a.pathname)) return parsed;
+      if (a.parentElement === article && a.matches("a.x-link") && !a.childElementCount) return parsed;
+      if (!timed && a.querySelector("time")) timed = parsed;
+      if (!fallback && article.matches('article[data-testid="tweet"]')) fallback = parsed;
     }
-    return fallback;
+    return timed || fallback;
+  }
+
+  function articleMedia(article) {
+    if (!article) return [];
+    const media = new Set();
+    const video = 'video, [data-testid="videoPlayer"], [data-testid="videoComponent"]';
+    for (const el of article.querySelectorAll(`${video}, [data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"]`)) {
+      if (!ownsNode(article, el)) continue;
+      // X also wraps video posters in tweetPhoto.
+      if (el.closest(video) || el.querySelector(video)) media.add("video");
+      else media.add("photo");
+    }
+    return [...media];
   }
 
   function extractMetaFromArticle(article, parsedHint) {
     const parsed = parsedHint || parseStatusFromArticle(article);
     if (!parsed) return null;
 
+    const media = articleMedia(article);
     let title = "";
     let subtitle = "";
     let author = parsed.author || "";
@@ -901,9 +1108,7 @@
 
     if (article) {
       // Prefer primary tweet text, not quoted nested text when possible
-      const textEl =
-        article.querySelector('[data-testid="tweetText"]') ||
-        article.querySelector('[data-testid="tweetText"] span');
+      const textEl = [...article.querySelectorAll(POST_TEXT)].find(node=>ownsNode(article,node));
       if (textEl) {
         title = (textEl.innerText || textEl.textContent || "")
           .replace(/\s+/g, " ")
@@ -911,10 +1116,10 @@
           .slice(0, 160);
       }
       if (!title) {
-        if (article.querySelector('[data-testid="tweetPhoto"]')) title = "[图片]";
-        else if (article.querySelector("video")) title = "[视频]";
+        if (media.includes("video")) title = "[视频]";
+        else if (media.includes("photo")) title = "[图片]";
       }
-      const userName = article.querySelector('[data-testid="User-Name"]');
+      const userName = [...article.querySelectorAll('[data-testid="User-Name"]')].find(node=>ownsNode(article,node));
       if (userName) {
         const raw = userName.innerText || userName.textContent || "";
         const handleMatch = raw.match(/@(\w+)/);
@@ -926,7 +1131,7 @@
       avatar = extractAvatarUrl(article, author);
     }
 
-    if (!title && document.title) {
+    if (!title && document.title && parsedHint) {
       const docT = document.title.replace(/\s*[|/].*$/, "").trim();
       const quote = docT.match(/[“"](.+?)[”"]/);
       if (quote) title = quote[1].slice(0, 160);
@@ -942,15 +1147,15 @@
       subtitle,
       author,
       avatar,
+      media,
     };
   }
 
   function extractStatusMeta(parsed) {
-    const column = findPrimaryColumn() || document;
-    // Detail page: first main tweet in column
-    const article =
-      column.querySelector('article[data-testid="tweet"]') ||
-      document.querySelector('article[data-testid="tweet"]');
+    // A parent post can precede the opened reply in a conversation.
+    const article = findArticleById(parsed.id, true);
+    if (article && isPromoted(article)) return null;
+    if (!article && listTweetArticles().length) return null;
     return (
       extractMetaFromArticle(article, parsed) || {
         id: parsed.id,
@@ -964,7 +1169,7 @@
   }
 
   async function recordMeta(meta, source, opts = {}) {
-    if (!meta?.id || !meta?.url) return null;
+    if (!meta?.id || !meta?.url || !XHistoryStorage.current()) return null;
     if (isHistoryRoute() || historyViewActive) return null;
 
     const src = source || XHistoryStorage.SOURCES.detail;
@@ -998,12 +1203,14 @@
   }
 
   async function maybeRecord(force) {
+    if (!XHistoryStorage.current()) return;
     if (isHistoryRoute() || historyViewActive) return;
     try {
       const parsed = parseStatus(location.pathname);
       if (!parsed) return;
       const meta = extractStatusMeta(parsed);
-      const sig = `${meta.id}:${meta.title}:${meta.avatar || ""}`;
+      if (!meta) return;
+      const sig = `${meta.id}:${meta.title}:${meta.avatar || ""}:${meta.media?.join(",") || ""}`;
       if (!force && sig === lastDetailSig) return;
       lastDetailSig = sig;
       lastRecordedId = meta.id;
@@ -1017,6 +1224,7 @@
   }
 
   function scheduleRecord() {
+    if (!XHistoryStorage.current()) return;
     if (isHistoryRoute() || historyViewActive) return;
     maybeRecord(false);
     while (pendingRecordTimers.length) clearTimeout(pendingRecordTimers.pop());
@@ -1051,7 +1259,10 @@
   function listTweetArticles() {
     const col = findPrimaryColumn();
     const root = col || document;
-    return [...root.querySelectorAll('article[data-testid="tweet"]')];
+    return [...root.querySelectorAll("article")].filter(article =>
+      !article.parentElement?.closest("article, aside") && !article.closest(QUOTED) &&
+      (article.matches('[data-testid="tweet"]') ||
+        article.querySelector(':scope > a.x-link[href*="/status/"], .x-middot-group a.x-link[href*="/status/"], a[href*="/status/"] time')));
   }
 
   /** Viewport clip (screen space) — independent of primaryColumn document height */
@@ -1222,10 +1433,10 @@
     }
   }
 
-  function findArticleById(id) {
+  function findArticleById(id, includePromoted = false) {
     if (!id) return null;
     for (const article of listTweetArticles()) {
-      const p = parseStatusFromArticle(article);
+      const p = parseStatusFromArticle(article, includePromoted);
       if (p?.id === id) return article;
     }
     return null;
@@ -1277,7 +1488,7 @@
 
   function tickFocus() {
     focusRaf = 0;
-    if (isHistoryRoute() || historyViewActive) {
+    if (!XHistoryStorage.current() || isHistoryRoute() || historyViewActive) {
       focusRawId = null;
       focusCommittedId = null;
       paintFocusDebug(null, null);
@@ -1341,7 +1552,7 @@
       const last = lastViewRecorded[id] || 0;
       if (now - last >= FOCUS_CFG.viewCooldownMs) {
         const article = findArticleById(id);
-        const meta = extractMetaFromArticle(article, { id, author: "" });
+        const meta = extractMetaFromArticle(article);
         if (meta) {
           recordMeta(meta, XHistoryStorage.SOURCES.view, { bump: false });
         }
@@ -1480,7 +1691,7 @@
       if (!sel || sel.isCollapsed || !sel.rangeCount) return;
       const node = sel.anchorNode;
       const el = node?.nodeType === 1 ? node : node?.parentElement;
-      const article = el?.closest?.('article[data-testid="tweet"]');
+      const article = closestTweetArticle(el);
       if (!article) return;
       const parsed = parseStatusFromArticle(article);
       if (!parsed) return;
@@ -1495,11 +1706,23 @@
   // ——— Interaction capture (L0) ———
 
   function closestTweetArticle(el) {
-    return el?.closest?.('article[data-testid="tweet"]') || null;
+    const article = el?.closest?.("article");
+    return article && !article.parentElement.closest("article, aside") && ownsNode(article,el)
+      && parseStatusFromArticle(article) ? article : null;
   }
 
   function isInteractiveInTweet(el) {
     if (!el || !el.closest) return null;
+    // XDS uses localized action labels. Ignore counts and match only the
+    // final verb so "liked by" summaries cannot trigger an interaction.
+    const control = el.closest('button[aria-label], [role="button"][aria-label]');
+    if (control && !el.closest('[role="menuitem"]')) {
+      const verb = control.getAttribute("aria-label").trim().split(/[。.,，]/).pop().trim();
+      if (/^(like|unlike|点赞|取消点赞|喜歡|取消喜歡)$/i.test(verb)) return {source:"like",phase:"done"};
+      if (/^(reply|回复|回覆)$/i.test(verb)) return {source:"reply",phase:"done"};
+      if (/^(add bookmark|remove bookmark|bookmark|书签|添加书签|移除书签|書籤|加入書籤|移除書籤)$/i.test(verb)) return {source:"bookmark",phase:"done"};
+      if (/^(repost|undo repost|转帖|取消转帖|轉發|取消轉發)$/i.test(verb)) return {source:"repost",phase:"menu"};
+    }
     // Like / unlike
     if (el.closest('[data-testid="like"], [data-testid="unlike"]')) {
       return { source: XHistoryStorage.SOURCES.like, phase: "done" };
@@ -1537,7 +1760,7 @@
         ""
       ).toLowerCase();
       if (
-        /retweetconfirm|unretweetconfirm|repost|reposted|quote|转贴|转推|轉發|引用|リポスト|인용/.test(
+        /retweetconfirm|unretweetconfirm|repost|reposted|quote|转帖|转贴|转推|轉發|引用|リポスト|인용/.test(
           label,
         ) ||
         menuitem.getAttribute("data-testid") === "retweetConfirm" ||
@@ -1550,11 +1773,11 @@
     if (el.closest('[data-testid="tweet-text-show-more-link"]')) {
       return { source: XHistoryStorage.SOURCES.view, phase: "soft" };
     }
-    const showMore = el.closest('[role="button"]');
+    const showMore = el.closest('button, [role="button"]');
     if (showMore && closestTweetArticle(showMore)) {
       const tx = (showMore.textContent || "").trim();
       if (
-        /^(show more|显示更多|顯示更多|さらに表示|더 보기|mostrar más|afficher plus|mehr anzeigen|…|...)$/i.test(
+        /^(show more|显示更多|顯示更多|さらに表示|더 보기|mostrar más|afficher plus|mehr anzeigen|…|\.\.\.)$/i.test(
           tx,
         ) ||
         /show more|显示更多|顯示更多/i.test(tx)
@@ -1584,6 +1807,7 @@
 
   function onDocClickCapture(e) {
     if (isHistoryRoute() || historyViewActive) return;
+    if (!XHistoryStorage.current()) return;
     const tEl = e.target;
     if (!tEl || !tEl.closest) return;
 
@@ -1631,6 +1855,7 @@
   }
 
   function onVideoPlay(e) {
+    if (!XHistoryStorage.current()) return;
     if (isHistoryRoute() || historyViewActive) return;
     const video = e.target;
     if (!video || video.tagName !== "VIDEO") return;
@@ -1643,8 +1868,9 @@
     hardLockFocus(parsed.id);
     // Require short play before counting as view
     const start = Date.now();
+    const generation = identityGeneration;
     const check = () => {
-      if (video.paused || video.ended) return;
+      if (generation !== identityGeneration || !article.isConnected || video.paused || video.ended) return;
       if (Date.now() - start < 1500) {
         setTimeout(check, 400);
         return;
@@ -1777,109 +2003,36 @@
   };
 
   // ——— History page ———
-  // Overlay on top of the current layout (home / chat / …). Do NOT inject into
-  // React's primaryColumn or hide its children — that breaks layouts like Chat.
-
+  // Share the native column and document scroller. React owns the feed:
+  // leave its nodes in place and let CSS hide only our direct siblings.
   function findContentAnchor() {
-    return (
-      document.querySelector('[data-testid="primaryColumn"]') ||
-      document.querySelector('[role="main"]') ||
-      document.querySelector("main") ||
-      null
-    );
+    return document.querySelector('[data-testid="primaryColumn"]') ||
+      document.querySelector("main") || document.querySelector('[role="main"]');
   }
 
-  let layoutRaf = 0;
-
-  function measureHistoryLayout() {
+  function mountColumn() {
+    if (!historyViewActive || !mountedPage) return;
     const anchor = findContentAnchor();
-    const nav =
-      document.querySelector('header[role="banner"]') ||
-      document.querySelector('nav[role="navigation"]');
-
-    let top = 0;
-    let left = 0;
-    let width = Math.min(600, window.innerWidth);
-    let height = window.innerHeight;
-    let fromAnchor = false;
-
-    if (anchor) {
-      const r = anchor.getBoundingClientRect();
-      // If anchor is effectively empty/zero (layout mid-transition), fall back
-      if (r.width >= 200 && r.height >= 100) {
-        top = Math.max(0, r.top);
-        left = Math.max(0, r.left);
-        width = r.width;
-        height = Math.max(200, window.innerHeight - top);
-        fromAnchor = true;
-      } else if (nav) {
-        const nr = nav.getBoundingClientRect();
-        left = nr.right;
-        width = Math.min(600, window.innerWidth - left);
-        height = window.innerHeight;
-      }
-    } else if (nav) {
-      const nr = nav.getBoundingClientRect();
-      left = nr.right;
-      width = Math.max(320, window.innerWidth - left);
-      height = window.innerHeight;
-    }
-
-    return { top, left, width, height, fromAnchor };
+    if (!anchor || mountedPage.contains(anchor)) return;
+    if (mountedPage.parentElement !== anchor) anchor.appendChild(mountedPage);
   }
 
-  function layoutHistoryPage() {
-    const page = document.getElementById(PAGE_ID);
-    if (!page || !historyViewActive) return;
-
-    const measured = measureHistoryLayout();
-    const box = XHistoryViewStability.settleLayout(measured, lastStableLayout);
-    if (!box) return;
-    lastStableLayout = box;
-
-    const current = {
-      top: parseFloat(page.style.top) || 0,
-      left: parseFloat(page.style.left) || 0,
-      width: parseFloat(page.style.width) || 0,
-      height: parseFloat(page.style.height) || 0,
-    };
-    if (
-      page.style.position === "fixed" &&
-      XHistoryViewStability.boxesEqual(current, box)
-    ) {
-      return;
-    }
-
-    page.style.position = "fixed";
-    page.style.top = `${box.top}px`;
-    page.style.left = `${box.left}px`;
-    page.style.width = `${box.width}px`;
-    page.style.height = `${box.height}px`;
-    page.style.zIndex = "5";
-    page.style.overflow = "auto";
-    page.style.boxSizing = "border-box";
-  }
-
-  function scheduleLayoutHistoryPage() {
-    if (layoutRaf) cancelAnimationFrame(layoutRaf);
-    layoutRaf = requestAnimationFrame(() => {
-      layoutRaf = 0;
-      layoutHistoryPage();
-    });
+  function scrollHistoryTop() {
+    window.scrollTo({top:0,behavior:"instant"});
   }
 
   function setNavActive(active) {
     const item = document.getElementById(NAV_ID);
+    maskNativeSelection(active ? item?.closest("nav") : null);
     if (!item) return;
     item.classList.toggle("xh-nav-active", active);
+    if (item.matches('[class*="group/sidebar-"]')) item.classList.toggle("active", active);
     // Also toggle on row wrapper if id is on the <a>
-    const row = item.closest?.("nav[role='navigation'] > *") || item.parentElement;
+    const row = item.closest?.("nav > *") || item.parentElement;
     if (row && row !== item) row.classList.toggle("xh-nav-row-active", active);
 
     if (active) {
       item.setAttribute("aria-current", "page");
-      // Do not strip aria-current from X's own links. Those nodes are React-
-      // owned; mutating them makes React remount the rail (visible flicker).
     } else {
       item.removeAttribute("aria-current");
     }
@@ -1889,10 +2042,87 @@
     });
   }
 
+  // Keep React's native links and event handlers intact. Remember only
+  // selected attributes on this rail and restore them when leaving history.
+  const maskedNav = new Map();
+  const navSelectionObserver = new MutationObserver(() => {
+    maskNativeSelection(document.getElementById(NAV_ID)?.closest("nav"));
+  });
+
+  function maskNativeSelection(nav) {
+    navSelectionObserver.disconnect();
+    for (const [link, original] of maskedNav) {
+      const sameLink = link.getAttribute("href") === original.href;
+      if (nav?.contains(link) && sameLink) continue;
+      link.removeAttribute("data-xh-masked");
+      if (sameLink && link.isConnected) {
+        if (original.current && !link.hasAttribute("aria-current")) {
+          link.setAttribute("aria-current", "page");
+        }
+        if (original.classes && link.getAttribute("class") === original.maskedClasses) {
+          link.setAttribute("class", original.classes);
+        }
+      }
+      maskedNav.delete(link);
+    }
+    if (!nav) return;
+    for (const link of nav.querySelectorAll('a[aria-current="page"], a.active')) {
+      if (link.id === NAV_ID) continue;
+      const original = maskedNav.get(link) || {href:link.getAttribute("href")};
+      if (link.getAttribute("aria-current") === "page") {
+        original.current = true;
+        link.removeAttribute("aria-current");
+      }
+      if (link.classList.contains("active")) {
+        original.classes = link.getAttribute("class");
+        link.classList.remove("active");
+        original.maskedClasses = link.getAttribute("class");
+      }
+      link.setAttribute("data-xh-masked", "");
+      maskedNav.set(link, original);
+    }
+    navSelectionObserver.observe(nav, {childList:true, subtree:true, attributes:true,
+      attributeFilter:["aria-current","class","href"]});
+  }
+
+  const proLabels = {
+    en:["Pro active","Upgrade to Pro"], zh:["Pro 已开通","升级 Pro"],
+    "zh-tw":["Pro 已開通","升級 Pro"], ja:["Pro 利用中","Pro に変更"],
+    ko:["Pro 사용 중","Pro로 업그레이드"], es:["Pro activo","Mejorar a Pro"],
+    fr:["Pro actif","Passer à Pro"], de:["Pro aktiv","Pro holen"],
+    pt:["Pro ativo","Assinar Pro"], ru:["Pro активен","Перейти на Pro"],
+    ar:["Pro مفعّل","الترقية إلى Pro"],
+  };
+  let badgeRequest = 0;
+  async function refreshProBadge() {
+    const page = mountedPage;
+    if (!page || document.hidden) return;
+    const current = ++badgeRequest;
+    let status = "unknown";
+    try {
+      const reply = await chrome.runtime.sendMessage({type:"xh:pro-badge"});
+      if (reply?.status==="active" || reply?.status==="upgrade") status=reply.status;
+    } catch { /* Leave the Pro entry available without a cached plan. */ }
+    if (current!==badgeRequest || page!==mountedPage) return;
+    const button = page.querySelector("[data-xh-pro]");
+    const [active,upgrade] = proLabels[detectLang()] || proLabels.en;
+    const label = status==="active" ? active : status==="upgrade" ? upgrade : "Pro";
+    button.dataset.xhPro = status;
+    button.title = status==="unknown" ? "X History Pro" : label;
+    button.setAttribute("aria-label",button.title);
+    button.querySelector("span").textContent = label;
+  }
+  document.addEventListener("visibilitychange", refreshProBadge);
+  window.addEventListener("pageshow", refreshProBadge);
+  chrome.runtime.onMessage.addListener(msg=>{
+    if (msg?.type==="xh:badge-changed") refreshProBadge();
+  });
+
   function ensurePageShell() {
     let page = document.getElementById(PAGE_ID);
     if (page) return page;
 
+    visibleLimit = batchSize;
     page = document.createElement("div");
     page.id = PAGE_ID;
     page.className = "xh-page";
@@ -1904,42 +2134,122 @@
             <div class="xh-title-wrap">
               <h2 class="xh-top-title" role="heading" aria-level="1"></h2>
               <span class="xh-count" data-xh-count hidden></span>
+              <span data-xh-scope role="status" hidden></span>
             </div>
-            <button type="button" class="xh-clear-btn" data-xh-clear>
+            <button type="button" class="xh-clear-btn" data-xh-pro="unknown" aria-label="X History Pro">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                <path d="M10 2 12.5 7.4 18 8.2 14 12.2 15 18 10 15.2 5 18 6 12.2 2 8.2 7.5 7.4Z"/>
+                <path d="M3 10 8 15 17 5" stroke-width="3"/>
+              </svg><span>Pro</span>
+            </button>
+            <button type="button" class="xh-clear-btn" data-xh-reset hidden>${escapeHtml(t("resetFilters"))}</button>
+            <button type="button" class="xh-clear-btn" data-xh-clear hidden>
               <span></span>
             </button>
           </div>
-          <div class="xh-search">
-            <svg class="xh-search-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="currentColor" d="M10.25 3.75a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm-8.5 6.5a8.5 8.5 0 1 1 15.176 5.262l4.531 4.53-1.414 1.415-4.53-4.531A8.5 8.5 0 0 1 1.75 10.25z"/>
-            </svg>
-            <input type="search" class="xh-search-input" data-xh-search autocomplete="off" spellcheck="false" />
-            <button type="button" class="xh-search-clear" data-xh-search-clear hidden aria-label="Clear">×</button>
+          <div data-xh-paused hidden role="status">${escapeHtml(t("paused"))}</div>
+          <div data-xh-full hidden role="status">${escapeHtml(t("storageFull"))}</div>
+          <div class="xh-tools">
+            <div class="xh-search">
+              <svg class="xh-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M10.25 3.75a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm-8.5 6.5a8.5 8.5 0 1 1 15.176 5.262l4.531 4.53-1.414 1.415-4.53-4.531A8.5 8.5 0 0 1 1.75 10.25z"/>
+              </svg>
+              <input type="search" class="xh-search-input" data-xh-search autocomplete="off" spellcheck="false" />
+              <button type="button" class="xh-search-clear" data-xh-search-clear hidden aria-label="Clear">×</button>
+            </div>
+            <button type="button" data-xh-toggle aria-controls="xh-fields" aria-expanded="false" aria-label="${escapeHtml(t("filters"))}" title="${escapeHtml(t("filters"))}">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <div id="xh-fields" hidden>
+            <label class="xh-scope-option"><input type="checkbox" data-xh-all>${escapeHtml(t("searchAccounts"))}</label>
+            <label class="xh-scope-option" hidden><input type="checkbox" data-xh-archive>${escapeHtml(t("archive"))}</label>
+            <label>${escapeHtml(t("author"))}<input data-xh-author name="author" dir="ltr" placeholder="@username" autocomplete="off" spellcheck="false"></label>
+            <label>${escapeHtml(t("media"))}<select data-xh-media name="media">
+              <option value="">${escapeHtml(t("filterAll"))}</option>
+              <option value="photo">${escapeHtml(t("photo"))}</option>
+              <option value="video">${escapeHtml(t("video"))}</option>
+            </select></label>
+            <label>${escapeHtml(t("viewedFrom"))}<input type="date" name="from" data-xh-from></label>
+            <label>${escapeHtml(t("viewedTo"))}<input type="date" name="to" data-xh-to></label>
           </div>
           <div class="xh-filters" data-xh-filters role="toolbar"></div>
         </div>
         <section class="xh-section" aria-label="" tabindex="-1">
           <div class="xh-stream" data-xh-list></div>
+          <div data-xh-ai-status role="status" data-state="idle" hidden></div>
         </section>
       </div>
     `;
     applyPageChrome(page);
+    const allAccounts = page.querySelector("[data-xh-all]");
+    const archive = page.querySelector("[data-xh-archive]");
+    function changeScope(scope) {
+      disconnectAI();
+      historyScope = scope;
+      page.querySelector("[data-xh-list]").replaceChildren();
+      page.querySelector("[data-xh-count]").hidden = true;
+      listRenderSig = "";
+    }
+    for (const checkbox of [allAccounts, archive]) {
+      checkbox.addEventListener("change", (event) => {
+        if (!event.isTrusted) return;
+        changeScope(checkbox.checked ? (checkbox === archive ? "legacy" : "all") : "");
+        refreshPageList();
+      });
+    }
 
     const searchInput = page.querySelector("[data-xh-search]");
     if (searchInput) {
       searchInput.value = searchQuery;
+      let compositionValue;
+      searchInput.addEventListener("compositionstart", (e) => {
+        if (!e.isTrusted) return;
+        composingSearch = true;
+        compositionValue = searchInput.value;
+        clearTimeout(searchDebounce);
+        cancelRanking(page);
+      });
+      searchInput.addEventListener("compositionend", (e) => {
+        if (!composingSearch) return;
+        composingSearch = false;
+        // Chromium can mark compositionend untrusted even after trusted
+        // IME input. Accept only the value observed during that composition.
+        if (e.isTrusted || searchInput.value === compositionValue) updateSearch();
+        compositionValue = null;
+      });
       searchInput.addEventListener("input", (e) => {
-        searchQuery = e.target.value || "";
+        if (composingSearch || e.isComposing) {
+          if (e.isTrusted) compositionValue = searchInput.value;
+          return;
+        }
+        if (e.isTrusted) updateSearch();
+      });
+      function updateSearch() {
+        if (page !== mountedPage) return;
+        searchQuery = searchInput.value;
         const clearBtn = page.querySelector("[data-xh-search-clear]");
         if (clearBtn) clearBtn.hidden = !searchQuery.trim();
-        clearTimeout(searchDebounce);
-        searchDebounce = setTimeout(() => refreshPageList(), 120);
-      });
+        refreshPageList();
+      }
       searchInput.addEventListener("keydown", (e) => {
+        if (composingSearch || e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter" && searchQuery.trim()) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.isTrusted || e.repeat) return;
+          if (page.querySelector("[data-xh-ai-status]").dataset.state === "error") refreshPageList();
+          expediteRanking = true;
+          startRanking?.();
+          return;
+        }
         if (e.key === "Escape") {
           if (searchQuery) {
             e.preventDefault();
             e.stopPropagation();
+            clearTimeout(searchDebounce);
             searchQuery = "";
             searchInput.value = "";
             const clearBtn = page.querySelector("[data-xh-search-clear]");
@@ -1957,9 +2267,47 @@
       });
     }
 
+    const fields = page.querySelector("#xh-fields");
+    const toggle = page.querySelector("[data-xh-toggle]");
+    const controls = fields.querySelectorAll("[name]");
+    function syncFields() {
+      for (const control of controls) control.value = advanced[control.name];
+    }
+    syncFields();
+    fields.addEventListener("input", (event) => {
+      const { name, value } = event.target;
+      if (!Object.hasOwn(advanced, name)) return;
+      advanced[name] = value;
+      refreshPageList();
+    });
+    toggle.addEventListener("click", () => {
+      fields.hidden = !fields.hidden;
+      toggle.setAttribute("aria-expanded", String(!fields.hidden));
+    });
+    function resetFilters() {
+      if (historyScope) changeScope("");
+      searchQuery = "";
+      sourceFilter = "";
+      for (const name in advanced) advanced[name] = "";
+      syncFields();
+      searchInput.value = "";
+      clearTimeout(searchDebounce);
+      refreshPageList();
+    }
+
     page.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-xh-pro]")) {
+        if (e.isTrusted) await chrome.runtime.sendMessage({ type: "xh:open-pro" });
+        return;
+      }
+      if (e.target.closest("[data-xh-reset]")) {
+        resetFilters();
+        searchInput.focus();
+        return;
+      }
       if (e.target.closest("[data-xh-search-clear]")) {
         e.preventDefault();
+        clearTimeout(searchDebounce);
         searchQuery = "";
         const input = page.querySelector("[data-xh-search]");
         if (input) {
@@ -1972,15 +2320,20 @@
         return;
       }
       if (e.target.closest("[data-xh-clear]")) {
+        if (!e.isTrusted) return;
         e.preventDefault();
         e.stopPropagation();
-        if (confirm(t("clearConfirm"))) {
-          await XHistoryStorage.clear();
-          searchQuery = "";
-          sourceFilter = "";
-          const input = page.querySelector("[data-xh-search]");
-          if (input) input.value = "";
-          await refreshPageList();
+        const scope = XHistoryStorage.current();
+        const gen = refreshGen;
+        if (!scope || historyScope || page.querySelector("[data-xh-clear]").hidden) return;
+        const account = (await XHistoryStorage.accounts()).find(({id}) => id === scope);
+        const label = account?.handle ? "@" + account.handle : "X · " + scope;
+        const unchanged = () => page.isConnected && refreshGen === gen &&
+          !historyScope && scope === XHistoryStorage.current() &&
+          !searchQuery.trim() && !sourceFilter && !Object.values(advanced).some(Boolean);
+        if (unchanged() && confirm(label + "\n\n" + t("clearConfirm")) && unchanged()) {
+          await XHistoryStorage.clear(scope);
+          if (page.isConnected) resetFilters();
         }
         return;
       }
@@ -1995,25 +2348,24 @@
       }
       const del = e.target.closest("[data-xh-del]");
       if (del) {
+        if (!e.isTrusted) return;
         e.preventDefault();
         e.stopPropagation();
-        await XHistoryStorage.remove(del.getAttribute("data-xh-del"));
-        await refreshPageList();
+        const row = rowOwners.get(del);
+        if (!row || !row.scope || !page.isConnected) return;
+        await XHistoryStorage.remove(row.id, row.scope);
+        if (page.isConnected) await refreshPageList(false);
         return;
       }
-      // Tweet links: dismiss overlay; Back returns to path#xh-history
-      const hit = e.target.closest("a.xh-cell-hit");
-      if (hit) {
-        historyViewActive = false;
-        document.documentElement.removeAttribute("data-xh-history");
-        resetHistoryViewState();
-        page.remove();
-      }
+      // Let the actual navigation close the view. Opening a post in a
+      // background tab must leave this page and its scroll position intact.
     });
 
-    // Attach outside React trees so Chat/Home re-renders don't destroy us
-    page.setAttribute("data-xh-fresh", "1");
-    document.documentElement.appendChild(page);
+    // Leave the timeline in place until the first list or empty state is ready.
+    page.hidden = true;
+    mountedPage = page;
+    refreshProBadge();
+    mountColumn();
     sampleTheme();
     return page;
   }
@@ -2135,101 +2487,330 @@
         .filter(Boolean)
         .join(" "),
     );
+    if (/^@[a-z0-9_]{1,15}$/.test(q)) {
+      return normalizeSearch(item.author || item.subtitle).replace(/^@/, "") === q.slice(1);
+    }
+    const postId = q.match(/^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/(?:i\/web|[^/]+)\/status\/(\d+)/)?.[1];
+    if (postId || /^\d+$/.test(q)) return String(item.id) === (postId || q);
     // Support multi-word: all tokens must match
     const tokens = q.split(/\s+/).filter(Boolean);
     return tokens.every((tok) => hay.includes(tok));
   }
 
-  async function refreshPageList() {
-    const gen = ++refreshGen;
-    const page = document.getElementById(PAGE_ID);
+  // One extension worker per history view. Never carry its vectors across scopes.
+  let startRanking = null;
+  let expediteRanking = false;
+  let aiPort = null;
+  let aiPending = false;
+
+  function aiStatus(page, state, message = "") {
+    const status = page.querySelector("[data-xh-ai-status]");
+    status.hidden = !message;
+    status.dataset.state = state;
+    status.textContent = message;
+  }
+
+  function disconnectAI() {
+    const port = aiPort;
+    aiPort = null;
+    aiPending = false;
+    port?.disconnect();
+  }
+
+  function cancelRanking(page, release = false) {
+    clearTimeout(searchDebounce);
+    startRanking = null;
+    expediteRanking = false;
+    if (aiPending || release) disconnectAI();
+    ++refreshGen;
+    if (page) aiStatus(page, "idle");
+  }
+
+  function canRank(q) {
+    return q.length >= 2 && !/^(?:@|https?:\/\/|(?:www\.)?(?:x|twitter)\.com\/|\d+$)/i.test(q);
+  }
+
+  async function rankHistory(page, gen, current, candidates, render) {
+    const valid = () => gen === refreshGen && page === mountedPage &&
+      current === XHistoryStorage.current() && isHistoryRoute();
+    if (!valid()) return;
+    function fail() {
+      if (!valid()) return;
+      disconnectAI();
+      aiStatus(page, "error", t("aiError"));
+      render([], true);
+    }
+    function receive(message) {
+      if (!valid()) return;
+      if (message.type === "progress") {
+        aiStatus(page, "busy", t("aiProgress", message.done, message.total));
+      } else if (message.type === "results" || message.type === "preview") {
+        const rows = message.indices.map(i => candidates[i]);
+        if (message.type === "results") {
+          aiPending = false;
+          aiStatus(page, "done");
+        }
+        render(rows, message.type === "results");
+      } else fail();
+    }
+    if (!candidates.length) {
+      disconnectAI();
+      receive({type:"results", indices:[]});
+      return;
+    }
+    try {
+      if (!aiPort) {
+        const ready = await chrome.runtime.sendMessage({type:"xh:prepare-search"});
+        if (!valid()) return;
+        if (!ready?.ok) return fail();
+        const port = chrome.runtime.connect({name:"xh:semantic"});
+        aiPort = port;
+        port.onDisconnect.addListener(() => {
+          if (aiPort === port && !aiPending) aiPort = null;
+        });
+      }
+      const port = aiPort;
+      // Replace handlers when reusing an idle model for another query.
+      const handle = message => {
+        if (aiPort !== port) return;
+        if (message.type === "results" || message.type === "error") {
+          port.onMessage.removeListener(handle);
+          port.onDisconnect.removeListener(lost);
+        }
+        receive(message);
+      };
+      const lost = () => {
+        if (aiPort === port) fail();
+      };
+      port.onDisconnect.addListener(lost);
+      port.onMessage.addListener(handle);
+      port.postMessage({query:searchQuery.trim(), titles:candidates.map(row => row.title)});
+    } catch {
+      fail();
+    }
+  }
+
+  function matchingItems(all) {
+    const author = normalizeSearch(advanced.author).replace(/^@/, "");
+    // Parse local calendar dates. The next midnight handles 23/25-hour days.
+    const start = advanced.from ? new Date(advanced.from + "T00:00:00").getTime() : -Infinity;
+    const end = advanced.to ? new Date(advanced.to + "T00:00:00") : null;
+    const until = end ? end.setDate(end.getDate() + 1) : Infinity;
+    return all.filter((item) => {
+      const ts = item.visitedAt || item.firstSeenAt || 0;
+      return ts >= start && ts < until &&
+        (!author || normalizeSearch(item.author || item.subtitle).replace(/^@/, "") === author) &&
+        (!advanced.media || item.media?.includes(advanced.media));
+    });
+  }
+
+  async function refreshPageList(reset = true) {
+    const page = mountedPage;
     if (!page) return;
+    const q = normalizeSearch(searchQuery);
+    const searching = !!q;
+    const started = performance.now();
+    cancelRanking(page, !searching);
+    const gen = refreshGen;
+    page.querySelector("[data-xh-filters]").hidden = searching;
     applyPageChrome(page);
     const listEl = page.querySelector("[data-xh-list]");
     if (!listEl) return;
 
     // Keep input value if re-render
     const searchInput = page.querySelector("[data-xh-search]");
-    if (searchInput && searchInput.value !== searchQuery) {
+    if (!composingSearch && searchInput && searchInput.value !== searchQuery) {
       searchInput.value = searchQuery;
     }
 
-    const all = await XHistoryStorage.getAll();
-    if (gen !== refreshGen) return;
-    const q = normalizeSearch(searchQuery);
-    let items = all.filter((it) => itemMatchesSource(it, sourceFilter));
-    if (q) items = items.filter((it) => itemMatchesQuery(it, q));
+    if (reset) visibleLimit = batchSize;
 
-    // Chip counts per source (multi-source items count in each)
-    const counts = { "": all.length };
-    for (const it of all) {
-      const srcs =
-        Array.isArray(it.sources) && it.sources.length ? it.sources : ["detail"];
-      for (const s of new Set(srcs)) counts[s] = (counts[s] || 0) + 1;
+    let scrollOnPaint = reset;
+    const active = !!historyScope || Object.values(advanced).some(Boolean);
+    page.querySelector("[data-xh-all]").checked = historyScope === "all";
+    page.querySelector("[data-xh-archive]").checked = historyScope === "legacy";
+    const badge = page.querySelector("[data-xh-scope]");
+    badge.hidden = !historyScope;
+    badge.textContent = historyScope ? t(historyScope === "all" ? "accounts" : "archive") : "";
+    const filtered = active || !!sourceFilter || !!searchQuery.trim();
+    page.querySelector("[data-xh-toggle]").classList.toggle("is-active", active);
+    const current = XHistoryStorage.current();
+    const scope = historyScope || current;
+    page.querySelector("[data-xh-clear]").hidden = filtered || !scope;
+    const paused = page.querySelector("[data-xh-paused]");
+    if (current) {
+      clearTimeout(pauseTimer);
+      pauseTimer = null;
+      paused.hidden = true;
+    } else if (!pauseTimer && paused.hidden) {
+      // A sidebar remount can briefly leave the viewer unconfirmed.
+      // Only delay the message. Account data is cleared immediately.
+      pauseTimer = setTimeout(() => {
+        pauseTimer = null;
+        if (page === mountedPage && !XHistoryStorage.current()) {
+          paused.hidden = false;
+          if (page.hidden) refreshPageList(false);
+        }
+      }, 600);
     }
-    renderFilterChips(page, counts);
+    page.querySelector("[data-xh-reset]").hidden = !filtered;
+    page.querySelector("[data-xh-from]").max = advanced.to;
+    page.querySelector("[data-xh-to]").min = advanced.from;
 
-    const renderSig = XHistoryViewStability.listSignature(items, {
-      q,
-      sourceFilter,
-      lang: detectLang(),
-      allCount: all.length,
-      visibleCount: items.length,
-    });
-    if (renderSig === listRenderSig && listEl.childElementCount) {
+    // Do not paint an empty shell while waiting for the first viewer.
+    if (page.hidden && !scope && paused.hidden) return;
+    let result;
+    try {
+      result = await Promise.all([
+        XHistoryStorage.accounts(),
+        scope ? XHistoryStorage.getAll(scope) : [],
+        chrome.storage.local.get("xHistoryFull"),
+      ]);
+    } catch {
+      if (gen !== refreshGen || page !== mountedPage) return;
+      listRenderSig = "";
+      cancelRanking(page, true);
+      listEl.textContent = t("loadError");
+      page.hidden = false;
+      globalThis.xhFinishStartup?.();
+      if (page.isConnected) scrollHistoryTop();
       return;
     }
-    listRenderSig = renderSig;
+    if (gen !== refreshGen || page !== mountedPage) return;
+    const [accounts, all, { xHistoryFull }] = result;
+    const names = new Map(accounts.map(({id,handle}) =>
+      [id, id === "legacy" ? t("archive") : handle ? "@" + handle : "X · " + id]));
+    const name = id => names.get(id) || "X · " + id;
+    const hasArchive = names.has("legacy");
+    page.querySelector("[data-xh-archive]").parentElement.hidden = !hasArchive;
+    if (historyScope === "legacy" && !hasArchive) {
+      disconnectAI();
+      historyScope = "";
+      listEl.replaceChildren();
+      return refreshPageList();
+    }
+    page.querySelector("[data-xh-full]").hidden = !xHistoryFull;
+    const matches = matchingItems(all);
+    // During a search the hidden category must not silently limit results.
+    // Keep the browsing selection intact for when the query is cleared.
+    const candidates = searching ? matches : matches.filter(it => itemMatchesSource(it, sourceFilter));
 
-    const countEl = page.querySelector("[data-xh-count]");
-    if (countEl) {
-      countEl.hidden = !all.length;
-      countEl.textContent = all.length ? t("itemsCount", items.length) : "";
+    if (!searching) {
+      const counts = { "": matches.length };
+      for (const item of matches) {
+        const sources = item.sources?.length ? item.sources : ["detail"];
+        for (const source of new Set(sources)) counts[source] = (counts[source] || 0) + 1;
+      }
+      renderFilterChips(page, counts);
     }
 
-    const EMPTY_HISTORY_ICON = `<div class="xh-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg></div>`;
-    const EMPTY_SEARCH_ICON = `<div class="xh-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M10.25 3.75a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM1.75 10.25a8.5 8.5 0 1 1 15.176 5.262l4.531 4.53-1.414 1.415-4.53-4.531A8.5 8.5 0 0 1 1.75 10.25z"/></svg></div>`;
-
-    if (!all.length) {
-      listEl.innerHTML = `
-        <div class="xh-empty">
-          ${EMPTY_HISTORY_ICON}
-          <div class="xh-empty-title">${escapeHtml(t("emptyTitle"))}</div>
-          <div class="xh-empty-desc">${escapeHtml(t("emptyDesc"))}</div>
-        </div>`;
+    const direct = searching ? candidates.filter(item => itemMatchesQuery(item, q)) : candidates;
+    const related = canRank(q) && !composingSearch && scope && direct.length < candidates.length;
+    paint(direct, !related);
+    if (!related) {
+      if (searching) aiStatus(page, "done");
       return;
     }
 
-    if (!items.length) {
-      listEl.innerHTML = `
-        <div class="xh-empty">
-          ${EMPTY_SEARCH_ICON}
-          <div class="xh-empty-title">${escapeHtml(t("emptySearchTitle"))}</div>
-          <div class="xh-empty-desc">${escapeHtml(t("emptySearchDesc"))}</div>
-        </div>`;
-      return;
-    }
+    // Both paths share the same snapshot. Only rank non-keyword matches,
+    // keeping the first 50 semantic slots available for additional posts.
+    startRanking = () => {
+      clearTimeout(searchDebounce);
+      startRanking = null;
+      if (gen !== refreshGen || page !== mountedPage || !isHistoryRoute() ||
+          current !== XHistoryStorage.current()) return;
+      const exact = new Set(direct);
+      const remaining = candidates.filter(item => !exact.has(item));
+      aiPending = true;
+      aiStatus(page, "busy", t("aiBusy"));
+      rankHistory(page, gen, current, remaining, (rows, complete) => {
+        paint(direct.concat(rows), complete);
+      });
+    };
+    if (expediteRanking) startRanking();
+    else searchDebounce = setTimeout(startRanking, Math.max(0, 300 - (performance.now() - started)));
 
-    let lastGroup = "";
-    const groupCounts = Object.create(null);
-    for (const item of items) {
-      const ts = item.visitedAt || item.firstSeenAt || Date.now();
-      const g = groupKeyFor(ts);
-      groupCounts[g] = (groupCounts[g] || 0) + 1;
-    }
-    listEl.innerHTML = items
-      .map((item) => {
+    function paint(items, complete) {
+      const rowsSig = XHistoryViewStability.listSignature(items, {
+        q,
+        sourceFilter,
+        lang: detectLang(),
+        allCount: all.length,
+        visibleCount: items.length,
+      });
+      const renderSig = rowsSig + JSON.stringify([advanced,scope,searching,
+        scope === "all" ? [accounts, items.map(item => item.scope)] : null]);
+      const batchSig = () => renderSig + ":" + Math.min(visibleLimit, items.length);
+      // No awaits below. Swap the column and its contents in one paint.
+      const opening = page.hidden;
+      page.hidden = false;
+      globalThis.xhFinishStartup?.();
+      if (page.isConnected) {
+        if (opening || scrollOnPaint) scrollHistoryTop();
+        scrollOnPaint = false;
+        if (opening) searchInput?.focus({preventScroll:true});
+      }
+      if (batchSig() === listRenderSig && listEl.childElementCount) {
+        return;
+      }
+      listRenderSig = batchSig();
+
+      const countEl = page.querySelector("[data-xh-count]");
+      if (countEl) {
+        countEl.hidden = !all.length || (!items.length && !complete);
+        countEl.textContent = all.length ? t("itemsCount", items.length) : "";
+      }
+
+      const EMPTY_HISTORY_ICON = `<div class="xh-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg></div>`;
+      const EMPTY_SEARCH_ICON = `<div class="xh-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M10.25 3.75a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM1.75 10.25a8.5 8.5 0 1 1 15.176 5.262l4.531 4.53-1.414 1.415-4.53-4.531A8.5 8.5 0 0 1 1.75 10.25z"/></svg></div>`;
+
+      if (!scope) {
+        listEl.replaceChildren();
+        return;
+      }
+      if (!all.length) {
+        listEl.innerHTML = `
+          <div class="xh-empty">
+            ${EMPTY_HISTORY_ICON}
+            <div class="xh-empty-title">${escapeHtml(t("emptyTitle"))}</div>
+            <div class="xh-empty-desc">${escapeHtml(t("emptyDesc"))}</div>
+          </div>`;
+        return;
+      }
+
+      if (!items.length && !complete) {
+        listEl.replaceChildren();
+        return;
+      }
+      if (!items.length) {
+        listEl.innerHTML = `
+          <div class="xh-empty">
+            ${EMPTY_SEARCH_ICON}
+            <div class="xh-empty-title">${escapeHtml(t("emptySearchTitle"))}</div>
+            <div class="xh-empty-desc">${escapeHtml(t("emptySearchDesc"))}</div>
+          </div>`;
+        return;
+      }
+
+      let lastGroup = "";
+      const groupCounts = Object.create(null);
+      for (const item of searching ? [] : items) {
+        const ts = item.visitedAt || item.firstSeenAt || Date.now();
+        const g = groupKeyFor(ts);
+        groupCounts[g] = (groupCounts[g] || 0) + 1;
+      }
+      function rowHtml(item) {
         const handle = item.author ? `@${item.author}` : item.subtitle || "";
         const letter = avatarLetter(item);
         const hue = avatarHue(item);
-        const avatar = (item.avatar || "").trim();
+        const avatar = searching ? "" : (item.avatar || "").trim();
         const avatarHtml = avatar
           ? `<img class="xh-avatar-img" src="${escapeHtml(avatar)}" alt="" width="40" height="40" loading="lazy" decoding="async" referrerpolicy="no-referrer" /><span class="xh-avatar-fallback" hidden aria-hidden="true" style="background:hsl(${hue} 48% 42%)">${escapeHtml(letter)}</span>`
           : `<span class="xh-avatar-fallback" aria-hidden="true" style="background:hsl(${hue} 48% 42%)">${escapeHtml(letter)}</span>`;
         const ts = item.visitedAt || item.firstSeenAt || Date.now();
         const g = groupKeyFor(ts);
         let groupHtml = "";
-        if (g !== lastGroup) {
+        if (!searching && g !== lastGroup) {
           lastGroup = g;
           groupHtml = `<div class="xh-group">${escapeHtml(t(GROUP_LABEL_KEYS[g]))} · ${groupCounts[g]}</div>`;
         }
@@ -2240,6 +2821,7 @@
             <a class="xh-cell-hit" href="${escapeHtml(item.url)}" aria-label="${escapeHtml(item.title)}">
               <div class="xh-avatar" aria-hidden="true">${avatarHtml}</div>
               <div class="xh-cell-body">
+                ${scope === "all" ? `<div class="xh-owner">${escapeHtml(t("account"))} · ${escapeHtml(name(item.scope))}</div>` : ""}
                 <div class="xh-cell-head">
                   <span class="xh-handle">${escapeHtml(handle)}</span>
                   <span class="xh-dot" aria-hidden="true">·</span>
@@ -2254,232 +2836,142 @@
             </button>
           </div>
         </div>`;
-      })
-      .join("");
+      }
 
-    // Avatar load fallback (avoid inline onerror — blocked by page CSP)
-    listEl.querySelectorAll(".xh-avatar-img").forEach((img) => {
-      img.addEventListener("error", () => {
-        img.style.display = "none";
-        const fb = img.nextElementSibling;
-        if (fb) fb.hidden = false;
+      // Keep the keyword DOM nodes (including focus and scroll position)
+      // while appending or updating the relevance-ranked tail.
+      const keep = items !== direct ? Math.min(direct.length, visibleLimit) : 0;
+      if (keep) {
+        while (listEl.childElementCount > keep) listEl.lastElementChild.remove();
+      } else listEl.replaceChildren();
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "xh-clear-btn";
+      more.dataset.xhMore = "";
+      more.textContent = t("more");
+      let rendered = keep;
+      function appendBatch() {
+        const batch = document.createElement("template");
+        batch.innerHTML = items.slice(rendered, visibleLimit).map(rowHtml).join("");
+        batch.content.querySelectorAll("[data-xh-del]").forEach((button, index) => {
+          const item = items[rendered + index];
+          rowOwners.set(button, {id:item.id, scope:scope === "all" ? item.scope : scope});
+        });
+        batch.content.querySelectorAll(".xh-avatar-img").forEach((img) => {
+          img.addEventListener("error", () => {
+            img.style.display = "none";
+            img.nextElementSibling.hidden = false;
+          });
+        });
+        listEl.insertBefore(batch.content, more.parentNode ? more : null);
+        rendered = visibleLimit;
+        if (rendered >= items.length) more.remove();
+        else if (!more.parentNode) listEl.appendChild(more);
+      }
+      more.addEventListener("click", () => {
+        visibleLimit += batchSize;
+        listRenderSig = batchSig();
+        appendBatch();
       });
-    });
-
-    // Entrance animation only on first render after page creation
-    if (page.hasAttribute("data-xh-fresh")) {
-      setTimeout(() => page.removeAttribute("data-xh-fresh"), 700);
+      appendBatch();
     }
   }
 
   function showHistoryPage() {
-    if (exitHistoryLock) return;
-    historyViewActive = true;
-    document.documentElement.setAttribute("data-xh-history", "1");
-    setNavActive(true);
-
-    const existed = !!document.getElementById(PAGE_ID);
-    const page = ensurePageShell();
-    if (page) {
-      page.hidden = false;
-      // First paint only. Re-entry from SPA route watchers / timers used to
-      // call refreshPageList() here, which replaced innerHTML and replayed
-      // the [data-xh-fresh] fade — the "flashes many times" bug.
-      if (!existed || !historyListPainted) {
-        historyListPainted = true;
-        sampleTheme();
-        refreshPageList();
-        if (!page.contains(document.activeElement)) {
-          const input = page.querySelector("[data-xh-search]");
-          if (input) input.focus({ preventScroll: true });
-        }
-      }
-      scheduleLayoutHistoryPage();
-      // Layout can settle after X paints (esp. Chat) — size only, no remount
-      setTimeout(scheduleLayoutHistoryPage, 50);
-      setTimeout(scheduleLayoutHistoryPage, 200);
+    if (!isHistoryRoute() || !isOnHomePath()) return;
+    if (!historyViewActive) {
+      originalView = {top:window.scrollY, title:document.title};
+      historyViewActive = true;
+      document.documentElement.setAttribute("data-xh-history", "1");
     }
-
-    const title = t("docTitle");
-    if (document.title !== title) document.title = title;
+    setNavActive(true);
+    if (!findContentAnchor()) return; // The app shell may still be loading.
+    const existed = !!mountedPage;
+    const page = mountedPage || ensurePageShell();
+    mountColumn();
+    if (!existed || !historyListPainted) {
+      historyListPainted = true;
+      sampleTheme();
+      refreshPageList();
+    }
+    if (document.title !== t("docTitle")) document.title = t("docTitle");
   }
 
   function resetHistoryViewState() {
+    searchQuery = "";
+    composingSearch = false;
+    cancelRanking(mountedPage, true);
+    historyScope = "";
     historyListPainted = false;
     listRenderSig = "";
     chipSig = "";
-    lastStableLayout = null;
+    clearTimeout(searchDebounce);
+    refreshGen++;
+    clearTimeout(pauseTimer);
+    pauseTimer = null;
+    mountedPage?.remove();
+    mountedPage = null;
     lastThemeSig = "";
   }
 
   function leaveHistoryPage() {
-    if (!historyViewActive && !document.getElementById(PAGE_ID)) {
-      document.documentElement.removeAttribute("data-xh-history");
-      setNavActive(false);
-      resetHistoryViewState();
-      return;
-    }
+    globalThis.xhFinishStartup?.();
+    if (!historyViewActive) return;
     historyViewActive = false;
     document.documentElement.removeAttribute("data-xh-history");
     setNavActive(false);
     resetHistoryViewState();
-    const page = document.getElementById(PAGE_ID);
-    if (page) page.remove();
+    if (originalView) {
+      if (document.title === t("docTitle")) document.title = originalView.title;
+      if (isOnHomePath()) window.scrollTo({top:originalView.top,behavior:"instant"});
+      originalView = null;
+    }
   }
 
-  /** Strip #xh-history without re-entering history view */
-  function clearHistoryHash(mode = "replace") {
-    if (!hashIsHistory()) return;
-    const bare = `${location.origin}${location.pathname}${location.search}`;
-    mainNavigate(mode === "push" ? "xh-push" : "xh-replace", bare, {});
+  function plainClick(e) {
+    return e.button===0 && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
   }
-
-  /**
-   * History lives at /home#xh-history. X treats another click on /home as no-op,
-   * and programmatic pushState alone often won't re-render React routes.
-   * So: exit history → clear hash → re-fire a real click on the menu link.
-   */
-  let navExitGuard = false;
 
   function bindSideNavExit() {
-    document.addEventListener(
-      "click",
-      (e) => {
-        if (navExitGuard) return;
-        if (!historyViewActive && !isHistoryRoute()) return;
-        if (e.target.closest(`#${NAV_ID}`)) return;
-        if (e.target.closest(`#${PAGE_ID}`)) return;
-
-        const link = e.target.closest("a[href]");
-        if (!link) return;
-
-        // Only left rail / app header nav — not random page links
-        const shell = link.closest(
-          'nav[role="navigation"], header[role="banner"]',
-        );
-        if (!shell) return;
-
-        const hrefAttr = link.getAttribute("href") || "";
-        if (
-          !hrefAttr ||
-          hrefAttr === "#" ||
-          hrefAttr.startsWith("#") ||
-          hrefAttr.startsWith("javascript:")
-        ) {
-          return;
-        }
-
-        try {
-          const u = new URL(hrefAttr, location.origin);
-          if (u.origin !== location.origin) return;
-        } catch {
-          return;
-        }
-
-        // Stop this click; we'll exit history then synthesize a clean one for X
-        e.preventDefault();
-        e.stopPropagation();
-        if (typeof e.stopImmediatePropagation === "function") {
-          e.stopImmediatePropagation();
-        }
-
-        exitHistoryLock = true;
-        leaveHistoryPage();
-
-        const finishUnlock = () => {
-          navExitGuard = false;
-          exitHistoryLock = false;
-        };
-
-        const replayNavClick = () => {
-          navExitGuard = true;
-          try {
-            // Real click so X's React router handles Explore / Notifications / etc.
-            link.click();
-          } catch (err) {
-            console.warn("[X History] nav replay failed", err);
-          }
-          // Keep guard briefly so our capture handler ignores the synthetic click
-          setTimeout(finishUnlock, 300);
-        };
-
-        if (hashIsHistory()) {
-          // Clear #xh-history first (MAIN world), then replay after it applies
-          clearHistoryHash("replace");
-          setTimeout(replayNavClick, 30);
-        } else {
-          replayNavClick();
-        }
-      },
-      true,
-    );
+    document.addEventListener("click", e=>{
+      if (!historyViewActive || !plainClick(e)) return;
+      const link = e.target.closest("a[href]");
+      if (!link || link.id===NAV_ID || link.target==="_blank" || !findNav()?.contains(link)) return;
+      // Other routes belong to X. Home may otherwise be a no-op since we
+      // share its pathname. Do not dispatch a second synthetic React click.
+      if (link.origin!==location.origin || link.pathname!=="/home" || link.hash) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (history.state?.xhHistory && history.state?.xhFromHome) history.back();
+      else mainNavigate("xh-replace",link.href,history.state);
+    },true);
   }
 
   function openHistoryPage() {
-    if (isHistoryRoute() && isOnHomePath()) {
-      document
-        .getElementById(PAGE_ID)
-        ?.querySelector(".xh-stream")
-        ?.scrollTo?.(0, 0);
-      showHistoryPage();
+    if (isHistoryRoute()) {
+      scrollHistoryTop();
       return;
     }
-    // Always land on Home layout first (not stacked on Chat)
-    mainNavigate("xh-push", historyPageUrl(), { xhHistory: true });
-    showHistoryPage();
-    // X needs a beat to swap Chat chrome → Home primary column.
-    // Relayout only — do not remount or rebuild the list.
-    const relayout = () => {
-      if (!isHistoryRoute() || exitHistoryLock) return;
-      scheduleLayoutHistoryPage();
-    };
-    requestAnimationFrame(relayout);
-    setTimeout(relayout, 50);
-    setTimeout(relayout, 200);
-    setTimeout(relayout, 500);
+    // Use a genuine navigation outside Home so a chat or full-width layout
+    // is never relabelled as Home without the corresponding X route.
+    if (!isOnHomePath()) {
+      location.assign(historyPageUrl());
+      return;
+    }
+    mainNavigate("xh-push",historyPageUrl(),{xhHistory:true,xhFromHome:true});
   }
 
-  function syncHistoryViewWithRoute(reason) {
-    if (exitHistoryLock) {
-      // Still clearing hash after side-nav exit — never re-open
-      if (!isHistoryRoute()) exitHistoryLock = false;
-      return;
-    }
+  function syncHistoryViewWithRoute() {
     if (isHistoryRoute()) {
-      // Legacy: history hash on /i/chat etc. → force Home shell
-      if (ensureHistoryHomeShell()) {
-        setTimeout(() => {
-          if (isHistoryRoute() && !exitHistoryLock) showHistoryPage();
-        }, 50);
-        return;
-      }
-      showHistoryPage();
-      // Re-layout after X finishes its own render — do not rebuild the list
-      if (reason === "popstate" || reason === "page-hook" || reason === "bg") {
-        requestAnimationFrame(scheduleLayoutHistoryPage);
-        setTimeout(() => {
-          if (isHistoryRoute() && !exitHistoryLock) scheduleLayoutHistoryPage();
-        }, 50);
-        setTimeout(() => {
-          if (isHistoryRoute() && !exitHistoryLock) scheduleLayoutHistoryPage();
-        }, 300);
-      }
-    } else {
-      leaveHistoryPage();
-    }
+      if (!ensureHistoryHomeShell()) showHistoryPage();
+    } else leaveHistoryPage();
   }
 
   // ——— Navigation watchers ———
 
   function onUrlMaybeChanged(reason) {
     const href = location.href;
-    if (href === lastHref && reason === "poll") {
-      if (isHistoryRoute() && !exitHistoryLock) {
-        if (!document.getElementById(PAGE_ID)) showHistoryPage();
-        else scheduleLayoutHistoryPage();
-      }
-      return;
-    }
+    if (href === lastHref && reason === "poll") return;
     lastHref = href;
 
     syncHistoryViewWithRoute(reason);
@@ -2504,9 +2996,9 @@
       if (location.href !== prev) {
         prev = location.href;
         onUrlMaybeChanged("poll");
-      } else if (isHistoryRoute() && !exitHistoryLock) {
+      } else if (isHistoryRoute()) {
         if (!document.getElementById(PAGE_ID)) showHistoryPage();
-        else scheduleLayoutHistoryPage();
+        else mountColumn();
         sampleTheme();
       }
       // Keep icon-rail label box in sync (Chat collapses side nav)
@@ -2522,14 +3014,9 @@
         onUrlMaybeChanged("mutation");
       }
       if (!document.getElementById(NAV_ID)) ensureNavItem();
-      if (
-        isHistoryRoute() &&
-        !exitHistoryLock &&
-        !document.getElementById(PAGE_ID)
-      ) {
-        showHistoryPage();
-      } else if (historyViewActive) {
-        scheduleLayoutHistoryPage();
+      if (isHistoryRoute() && isOnHomePath()) {
+        if (!mountedPage || document.title !== t("docTitle")) showHistoryPage();
+        else mountColumn();
       }
     });
     mo.observe(document.documentElement, { childList: true, subtree: true });
@@ -2539,7 +3026,7 @@
       () => onUrlMaybeChanged("popstate"),
       true,
     );
-    window.addEventListener("resize", scheduleLayoutHistoryPage);
+
     window.addEventListener(
       "scroll",
       () => {
@@ -2567,21 +3054,25 @@
     </g>`;
 
   function findNav() {
-    const navs = document.querySelectorAll('nav[role="navigation"]');
+    const navs = document.querySelectorAll('nav');
     for (const nav of navs) {
-      if (
-        nav.querySelector(
-          'a[href="/home"], a[data-testid="AppTabBar_Home_Link"], a[href="/explore"]',
-        )
-      ) {
-        return nav;
+      const home = nav.querySelector('a[href="/home"], a[data-testid="AppTabBar_Home_Link"]');
+      if (!home) continue;
+      // XDS can nest the whole menu under one nav child. Clone only one row.
+      let group = nav;
+      while (group !== home) {
+        const row = getNavRow(home, group);
+        if (row === home || row.querySelectorAll("a[href]").length < 2) break;
+        group = row;
       }
+      return group;
     }
     return document.querySelector('header nav[role="navigation"]');
   }
 
   /** Direct child of nav that wraps a menu control (matches siblings for icon rail). */
   function getNavRow(el, nav) {
+    if (!nav.contains(el)) return el;
     let node = el;
     while (node.parentElement && node.parentElement !== nav) {
       node = node.parentElement;
@@ -2595,26 +3086,27 @@
         ? root
         : root.querySelector("a") || root;
 
-    const svg = link.querySelector?.("svg") || root.querySelector("svg");
-    if (svg) {
-      const keepClass = svg.getAttribute("class");
-      const keepView = svg.getAttribute("viewBox") || "0 0 24 24";
-      svg.setAttribute("viewBox", keepView);
-      if (keepClass) svg.setAttribute("class", keepClass);
+    // A clone must not inherit Home's current state.
+    link.removeAttribute("data-xh-masked");
+    link.classList.remove("active", "font-bold");
+    link.querySelectorAll(".font-bold").forEach(el => el.classList.remove("font-bold"));
+    // XDS swaps active and inactive SVGs instead of using a single icon.
+    for (const svg of link.querySelectorAll("svg")) {
+      svg.setAttribute("viewBox", "0 0 24 24");
       svg.innerHTML = NAV_ICON_SVG;
       svg.style.margin = "0";
     }
 
     // Drop whitespace-only spans (e.g. trailing " ") — they leave margin in icon rail
     root.querySelectorAll("span").forEach((s) => {
-      if (!s.querySelector("span") && /^\s*$/.test(s.textContent || "")) {
+      if (!s.querySelector("span, svg") && /^\s*$/.test(s.textContent || "")) {
         s.remove();
       }
     });
 
-    const spans = [...root.querySelectorAll("span")].filter((s) => {
+    const spans = [...root.querySelectorAll("span, div")].filter((s) => {
       const t = (s.textContent || "").trim();
-      return t && t.length < 28 && !s.querySelector("span") && !/^\d+$/.test(t);
+      return t && t.length < 28 && !s.querySelector("span, div, svg") && !/^\d+$/.test(t);
     });
     const known =
       /^(Home|首页|Explore|探索|Notifications|通知|Messages|消息|Bookmarks|书签|History|历史|紀錄|履歴|기록|Historial|Historique|Verlauf|Histórico|История|السجل|Communities|社群|社区|Premium|Grok|Profile|个人资料|Lists|列表|More|更多|Chat|聊天)$/i;
@@ -2626,10 +3118,18 @@
       labelSpan.setAttribute("data-xh-label", "1");
       // Mark the text wrapper div (parent of label span) for icon-rail sync
       const wrap = labelSpan.parentElement;
-      if (wrap && wrap !== link && wrap !== root) {
+      if (wrap && wrap !== link && wrap !== root && !wrap.querySelector("svg")) {
         wrap.setAttribute("data-xh-label-wrap", "1");
         // Never leave permanent inline styles from a previous icon-rail sync
         wrap.removeAttribute("style");
+      }
+    } else if (link) {
+      const node = [...link.childNodes].find(n=>n.nodeType===3 && n.textContent.trim());
+      if (node) {
+        const label = document.createElement("span");
+        label.dataset.xhLabel = "1";
+        label.textContent = t("nav");
+        node.replaceWith(label);
       }
     }
 
@@ -2661,12 +3161,12 @@
   }
 
   function homeLabelSpans(home) {
-    return [...home.querySelectorAll("span")].filter((s) => {
+    return [...home.querySelectorAll("span, div")].filter((s) => {
       const text = (s.textContent || "").trim();
       return (
         text &&
         text.length < 24 &&
-        !s.querySelector("span") &&
+        !s.querySelector("span,div,svg") &&
         !/^\d+$/.test(text) &&
         !s.closest("svg")
       );
@@ -2692,7 +3192,7 @@
     }
 
     const spans = homeLabelSpans(home);
-    if (!spans.length) return true; // no label nodes at all
+    if (!spans.length) return !home.textContent.trim();
 
     // All label text effectively not shown
     return spans.every(
@@ -2703,7 +3203,7 @@
   function hideLabelChrome(ours) {
     const wrap =
       ours.querySelector("[data-xh-label-wrap]") ||
-      ours.querySelector("[data-xh-label]")?.parentElement;
+      ours.querySelector("[data-xh-label]");
 
     if (wrap) {
       // display:none removes flex item entirely (no gap / margin-right phantom)
@@ -2756,7 +3256,7 @@
   function showLabelChrome(ours) {
     const wrap =
       ours.querySelector("[data-xh-label-wrap]") ||
-      ours.querySelector("[data-xh-label]")?.parentElement;
+      ours.querySelector("[data-xh-label]");
     if (wrap) wrap.removeAttribute("style");
 
     const link = ours.tagName === "A" ? ours : ours.querySelector("a") || ours;
@@ -2790,6 +3290,13 @@
    * debounced so SPA layout oscillation does not destroy/recreate the row.
    */
   function syncNavLabelVisibility() {
+    // XDS renders both icon variants and controls width via its own responsive
+    // classes. Measuring its hidden first SVG can incorrectly hide the label.
+    const xds = document.getElementById(NAV_ID);
+    if (xds?.matches('[class*="group/sidebar-"]')) {
+      applyNavLabelText(xds);
+      return;
+    }
     const iconOnly = isNavIconOnly();
 
     // Mode switch (Home ↔ Chat): rebuild from a live sample so DOM matches
@@ -2825,13 +3332,13 @@
 
     const wrap =
       ours.querySelector("[data-xh-label-wrap]") ||
-      ours.querySelector("[data-xh-label]")?.parentElement;
+      ours.querySelector("[data-xh-label]");
 
     // Clean whitespace-only siblings
     if (wrap) {
       const label = ours.querySelector("[data-xh-label]");
       [...wrap.querySelectorAll("span")].forEach((s) => {
-        if (s !== label && /^\s*$/.test(s.textContent || "")) s.remove();
+        if (s !== label && !s.querySelector("svg") && /^\s*$/.test(s.textContent || "")) s.remove();
       });
     }
 
@@ -2947,6 +3454,7 @@
     clickTarget.addEventListener(
       "click",
       (e) => {
+        if (!plainClick(e)) return;
         e.preventDefault();
         e.stopPropagation();
         openHistoryPage();
@@ -2978,7 +3486,56 @@
 
   // ——— Boot ———
 
+  function accountChanged() {
+    const current = XHistoryStorage.current();
+    if (current === observedAccount) {
+      if (historyViewActive) refreshPageList(false);
+      return;
+    }
+    const firstIdentification = current && !lastIdentifiedAccount;
+    observedAccount = current;
+    if (current) lastIdentifiedAccount = current;
+    composingSearch = false;
+    cancelRanking(mountedPage, true);
+    identityGeneration++;
+    refreshGen++;
+    while (pendingRecordTimers.length) clearTimeout(pendingRecordTimers.pop());
+    clearTimeout(searchDebounce);
+    lastRecordedId = lastDetailSig = "";
+    lastActionRecorded = Object.create(null);
+    lastViewRecorded = Object.create(null);
+    repostMenuArticle = null;
+    repostMenuUntil = 0;
+    focusRawId = focusCommittedId = focusHardLockId = focusDwellArmedFor = null;
+    focusRawSince = focusCommittedSince = focusHardLockUntil = 0;
+    focusLastScrollT = focusScrollSpeed = 0;
+    searchQuery = sourceFilter = historyScope = "";
+    for (const name in advanced) advanced[name] = "";
+    if (historyViewActive || isHistoryRoute()) {
+      if (!isHistoryRoute()) return leaveHistoryPage();
+      if (!mountedPage) return showHistoryPage();
+      // Keep the native feed parked across identity checks. Discard all
+      // account-specific rows and filters before any asynchronous read.
+      const page = mountedPage;
+      listRenderSig = chipSig = "";
+      page.querySelector("[data-xh-list]").replaceChildren();
+      page.querySelector("[data-xh-count]").hidden = true;
+      page.querySelector("[data-xh-search-clear]").hidden = true;
+      page.querySelector("#xh-fields").hidden = true;
+      page.querySelector("[data-xh-toggle]").setAttribute("aria-expanded","false");
+      for (const control of page.querySelectorAll("#xh-fields [name]")) control.value = "";
+      renderFilterChips(page, {});
+      refreshPageList();
+    } else if (firstIdentification) {
+      // On a switch the old post may still be on screen. Wait for an
+      // actual navigation before scheduling another detail capture.
+      scheduleRecord();
+    }
+  }
+
   function boot() {
+    observedAccount = lastIdentifiedAccount = XHistoryStorage.current();
+    window.addEventListener("xh-account-change", accountChanged);
     // Migrate old fake route / non-home history hash → /home#xh-history
     if (normalizePath(location.pathname) === "/i/xh-history") {
       mainNavigate("xh-replace", historyPageUrl(), { xhHistory: true });
@@ -2999,10 +3556,10 @@
     chrome.storage.onChanged.addListener((changes, area) => {
       if (
         area === "local" &&
-        changes.xHistory &&
+        (Object.keys(changes).some(key => key.startsWith("xHistory") || key === "xhAccounts")) &&
         (historyViewActive || isHistoryRoute())
       ) {
-        refreshPageList();
+        refreshPageList(false);
       }
     });
 

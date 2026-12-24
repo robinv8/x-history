@@ -1,0 +1,41 @@
+{
+  "name": "x-history-pro",
+  "main": "index.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": {
+    "crons": [
+      "17 3 * * *"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "x-history-pro",
+      "database_id": "f736a310-279b-4fbc-a46d-ee06feb055b1",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "allowed_sender_addresses": [
+        "login@x-history.robinren.me"
+      ]
+    }
+  ],
+  "vars": {
+    "XH_STAGE": "production",
+    "CREEM_MODE": "live",
+    "EMAIL_FROM": "login@x-history.robinren.me",
+    "CREEM_PRODUCT_MONTHLY": "prod_5gEFsp6AWzBeTYK1FrOW7K",
+    "CREEM_PRODUCT_YEARLY": "prod_1XKrg8QbZNN7QfGtTckMYw"
+  },
+  "routes": [
+    {
+      "pattern": "api.x-history.robinren.me",
+      "custom_domain": true
+    }
+  ]
+}
