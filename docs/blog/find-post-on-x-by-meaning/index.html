@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to Find a Post on X When You Only Remember the Gist — X History</title>
+  <meta name="description" content="Remember the idea of a post on X but not the exact words? See why keyword search misses paraphrases and how offline meaning search over your seen history works.">
+  <link rel="canonical" href="https://x-history.robinren.me/blog/find-post-on-x-by-meaning/">
+  <meta name="theme-color" content="#faf9f3">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="X History">
+  <meta property="og:title" content="How to Find a Post on X When You Only Remember the Gist">
+  <meta property="og:description" content="Remember the idea of a post on X but not the exact words? See why keyword search misses paraphrases and how offline meaning search over your seen history works.">
+  <meta property="og:url" content="https://x-history.robinren.me/blog/find-post-on-x-by-meaning/">
+  <meta property="og:image" content="https://x-history.robinren.me/icons/icon128.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="How to Find a Post on X When You Only Remember the Gist">
+  <meta name="twitter:description" content="Remember the idea of a post on X but not the exact words? See why keyword search misses paraphrases and how offline meaning search over your seen history works.">
+  <meta name="twitter:image" content="https://x-history.robinren.me/icons/icon128.png">
+  <link rel="icon" sizes="16x16" href="/icons/icon16.png">
+  <link rel="icon" sizes="48x48" href="/icons/icon48.png">
+  <link rel="stylesheet" href="/landing.css">
+  <style>
+    .article-body h3 {
+      font-size: clamp(21px, 2.3vw, 25px);
+      margin: 28px 0 10px;
+      color: var(--ink);
+    }
+    .article-body .table-wrap {
+      overflow-x: auto;
+      margin: 22px 0 26px;
+    }
+    .article-body table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fffefa;
+      border: 1.5px solid var(--ink);
+      border-radius: 10px;
+      font-size: 16px;
+      line-height: 1.55;
+    }
+    .article-body th,
+    .article-body td {
+      text-align: left;
+      vertical-align: top;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      color: #52524c;
+    }
+    .article-body th {
+      color: var(--ink);
+      font-weight: 600;
+      background: #f5f4ec;
+      border-bottom: 1.5px solid var(--ink);
+    }
+    .article-body tr:last-child td {
+      border-bottom: 0;
+    }
+  </style>
+  <script defer src="/analytics.js?v=1.5.1"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "headline": "How to Find a Post on X When You Only Remember the Gist",
+        "description": "Remember the idea of a post on X but not the exact words? See why keyword search misses paraphrases and how offline meaning search over your seen history works.",
+        "datePublished": "2026-12-24",
+        "dateModified": "2026-12-24",
+        "mainEntityOfPage": "https://x-history.robinren.me/blog/find-post-on-x-by-meaning/",
+        "image": "https://x-history.robinren.me/icons/icon128.png",
+        "author": {
+          "@type": "Organization",
+          "name": "X History",
+          "url": "https://x-history.robinren.me"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "X History",
+          "url": "https://x-history.robinren.me",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://x-history.robinren.me/icons/icon128.png"
+          }
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Can I search posts I've seen on X by meaning, even offline?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "X does not provide meaning-based search over your browsing history, but the MIT open-source X History browser extension adds an on-device semantic search model that runs offline inside desktop Chrome or Edge. When you query your Local History sidebar, it combines keyword and filter matches with up to 50 related posts matched by meaning—free, with no sign-up and no extension analytics. The boundary is scope: it searches posts recorded on the desktop web after installation (opened, liked, reposted, replied to, bookmarked, or read with roughly 3 seconds of stable focus), not every post you scroll past, not pre-install history, and not mobile app activity."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I search in English for a post written in Chinese (or vice versa)?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. X History's built-in semantic search accepts queries in either English or Chinese and can surface related saved posts written in the other language—all on-device, without sending queries to a remote server. Cross-language matching is limited to English and Chinese and relies on the locally saved text excerpt (normally the first 160 characters), while @handles, numeric post IDs, and post URLs always use keyword search rather than semantic matching."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can semantic search find a post if I only remember its image or video?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. X History's semantic search cannot see inside photos or videos, nor can it match text missing from the saved excerpt. Because it compares your query against normally the first 160 characters of saved post text, finding a visual post means filtering Local History by photo or video and narrowing down by date range, interaction type, or a remembered caption word—with no guarantee of recovery if the post had little or no text."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body class="blog">
+  <header>
+    <a class="brand" href="/"><img src="/icons/icon128.png" width="36" height="36" alt="">X History</a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/blog/">Blog</a>
+    </nav>
+    <div class="tools">
+      <a href="https://github.com/robinv8/x-history" class="source">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><path d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.7-1.3-3.7-1.3-.5-1.27-1.22-1.61-1.22-1.61-1-.69.08-.68.08-.68 1.1.08 1.69 1.14 1.69 1.14.98 1.68 2.58 1.2 3.21.92.1-.71.39-1.2.7-1.47-2.44-.28-5-1.22-5-5.44 0-1.2.43-2.19 1.13-2.96-.11-.28-.49-1.4.11-2.92 0 0 .93-.3 3.03 1.13a10.5 10.5 0 0 1 5.51 0c2.1-1.43 3.03-1.13 3.03-1.13.6 1.52.22 2.64.11 2.92.71.77 1.13 1.76 1.13 2.96 0 4.23-2.57 5.16-5.02 5.43.4.34.75 1 .75 2.03v3.03c0 .29.2.64.76.53A11 11 0 0 0 12 1"/></svg>GitHub
+      </a>
+    </div>
+  </header>
+  <main class="blog-main">
+    <p class="blog-kicker"><a href="/blog/">Blog</a></p>
+    <article class="article-body">
+      <h1>How to Find a Post on X When You Only Remember the Gist</h1>
+
+      <h2>Why X search misses posts when you only remember the gist</h2>
+
+      <p>When you only remember the gist of a post on X—not its exact wording or the author's handle—start by dropping quotation marks, testing two or three topic synonyms with a rough date window, and searching Google with <code>site:x.com</code> if X's built-in search comes up empty. Even then, public search often misses the mark: X matches literal text strings across every public post on the platform rather than narrowing results to the posts you actually saw.</p>
+
+      <p>This is the classic vocabulary-mismatch problem. Say you read a thread yesterday about browser storage quotas, and today you search <code>&quot;local storage limit&quot;</code>. If the author actually wrote <em>&quot;IndexedDB eviction&quot;</em> or <em>&quot;disk quota exceeded&quot;</em>, X's literal search returns nothing—or buries the thread under thousands of unrelated posts. The gap widens further when you read across languages, such as recalling an English concept from a post originally written in Chinese.</p>
+
+      <h2>What you can try right now (without exact words)</h2>
+
+      <p>If you have already lost the post and don't have a local history saved yet, two quick workarounds are worth trying first.</p>
+
+      <h3>Swap exact quotes for topic synonyms, rough dates, and Google <code>site:x.com</code></h3>
+
+      <ul>
+        <li><strong>Drop quotation marks</strong> unless you're certain of an exact phrase. Quotes force literal matching and will filter out the post if even a single word differs.</li>
+        <li><strong>Test two or three synonym pairs</strong> alongside a rough date window (for example, <code>since:2026-12-01</code>) or a media operator (<code>filter:links</code>, <code>filter:images</code>, or <code>filter:videos</code>).</li>
+        <li><strong>Search Google with <code>site:x.com</code> or <code>site:twitter.com</code></strong> followed by a plain-English description of the topic. Web search engines handle synonyms more flexibly than X's native search bar.</li>
+      </ul>
+
+      <p>Neither tactic guarantees a match—especially for posts from smaller accounts or threads written in another language—but they are the fastest free checks when exact keywords fail.</p>
+
+      <h3>Check your own activity trail if you clicked or engaged</h3>
+
+      <p>If you opened the post's detail page, liked it, replied to it, or watched a long video, your personal trail is far smaller than all of X. Rather than repeating those steps here, see <a href="/blog/how-to-find-a-post-you-saw-on-x-without-bookmarking/">How to Find a Post You Saw on X (Twitter) Without Bookmarking It</a> for a full walkthrough of browser history (<code>Cmd+Y</code> / <code>Ctrl+H</code>), Likes and Replies, and X's History tab. You can also check <a href="/blog/does-x-have-a-watch-history/">Does X Have a Watch History?</a> for a breakdown of what X's native History tab actually records—and what it skips.</p>
+
+      <h2>Searching the posts you have actually seen by meaning</h2>
+
+      <p>Most guides for finding lost posts recycle public X search operators, point to paid public-index tools, or offer semantic search limited to posts you already remembered to bookmark. None of those help when you never bookmarked the post and can only recall the gist.</p>
+
+      <p>Searching <strong>your own reading history</strong> by meaning shrinks the haystack from the entire public platform down to the threads you actually read. <a href="https://x-history.robinren.me/">X History</a> is an <a href="https://github.com/robinv8/x-history">MIT open-source</a> Chrome and Edge (Manifest V3) extension—independent of X Corp.—that adds a <strong>Local History</strong> entry to X's left sidebar, right alongside X's native History and Bookmarks.</p>
+
+      <h3>What Local History saves—and what it skips</h3>
+
+      <p>X History captures deliberate reading without flooding your log with scroll noise:</p>
+
+      <ul>
+        <li><strong>Saved automatically:</strong> Posts you open, like, repost, reply to, or bookmark, plus timeline posts you read with roughly 3 seconds of stable focus.</li>
+        <li><strong>Not saved:</strong> Posts you quickly scroll past on the timeline.</li>
+        <li><strong>Desktop web only:</strong> Works on <code>x.com</code> and <code>twitter.com</code> directly through the desktop web interface without using the X API. There is no mobile app yet, and because capture relies on the web UI, X layout changes can temporarily disrupt recording.</li>
+      </ul>
+
+      <h3>How keyword search, filters, and offline semantic search work together</h3>
+
+      <p>All local capture and search features are free, require no sign-up or subscription, and store your history locally in <code>chrome.storage.local</code>. The extension itself includes no analytics, third-party trackers, or ads (see the <a href="/privacy.html">privacy policy</a> for details).</p>
+
+      <p>When you open <strong>Local History</strong> from the X sidebar, two search layers work side by side:</p>
+
+      <ol>
+        <li><strong>Keyword search and filters:</strong> Match text or author names directly, then narrow results by interaction type (opened, liked, reposted, replied, bookmarked), date range, photo, or video. Queries using <code>@handles</code>, numeric post IDs, or post URLs always route through keyword search rather than semantic search.</li>
+        <li><strong>Offline on-device semantic search:</strong> A built-in AI model runs locally inside your browser—never sending your queries to a remote server—and appends up to 50 related posts matched by meaning. It works even when your device is offline.</li>
+      </ol>
+
+      <h3>Searching in English for a Chinese post (and vice versa)</h3>
+
+      <p>If you read X in both English and Chinese, it's easy to forget which language a post was originally written in. Because X History's on-device semantic search understands both languages, you can enter a concept in English to surface a saved Chinese post—or search in Chinese to pull up an English thread you read earlier.</p>
+
+      <p>Cross-language semantic matching is limited specifically to <strong>English and Chinese</strong>; other languages are not supported.</p>
+
+      <h2>What meaning-based search cannot find (clear limits)</h2>
+
+      <p>On-device semantic search is genuinely helpful when you only recall a paraphrase, but it isn't magic. Knowing its boundaries upfront saves time when a query comes up short.</p>
+
+      <h3>Text excerpts only—no reading inside images, videos, or full long posts</h3>
+
+      <p>X History's semantic search compares your query against locally saved text excerpts—normally the <strong>first 160 characters</strong> of a post. That creates two concrete limits:</p>
+
+      <ul>
+        <li><strong>No visual inspection:</strong> It cannot see inside photos, screenshots, or videos. If the memorable detail was text inside an image or a clip with little or no caption, semantic search won't catch it.</li>
+        <li><strong>No matching past the saved excerpt:</strong> Wording that only appears later in a long post—beyond the saved 160-character text excerpt—cannot be matched by meaning.</li>
+      </ul>
+
+      <p><strong>Practical fallback:</strong> When you only remember an image or video, switch to Local History's <strong>Photo</strong> or <strong>Video</strong> filter, narrow by a rough date or interaction type (such as posts you opened or liked), and scan visually.</p>
+
+      <h3>Retroactive, storage, and shared-profile boundaries</h3>
+
+      <ul>
+        <li><strong>Not retroactive:</strong> X History only records posts from the moment you install it; it cannot recover or search posts you saw beforehand.</li>
+        <li><strong>Desktop browser only:</strong> It runs on desktop Chrome and Edge, with no mobile app yet.</li>
+        <li><strong>Storage behavior:</strong> There is no fixed item cap. If local browser storage fills up, existing records stay intact and recording resumes once you free up space. You can delete individual entries or clear the current account's history at any time.</li>
+        <li><strong>Shared browser profiles:</strong> Local History follows the active X account automatically, meaning anyone using the same browser profile can search every account signed in there. Use separate browser profiles on shared computers.</li>
+      </ul>
+
+      <h2>Quick guide: which search method fits what you remember</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>What you remember</th>
+              <th>Best method</th>
+              <th>Does semantic search apply?</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Exact <code>@handle</code>, numeric post ID, or post URL</td>
+              <td>Local History keyword search (or X's <code>from:</code> operator)</td>
+              <td>No — handled by exact keyword search</td>
+            </tr>
+            <tr>
+              <td>Paraphrased topic or rough idea (English or Chinese)</td>
+              <td>Local History offline semantic search (+ optional date/interaction filter)</td>
+              <td>Yes — up to 50 related posts by meaning</td>
+            </tr>
+            <tr>
+              <td>Only a photo, screenshot, or video (little or no caption)</td>
+              <td>Local History Photo/Video filter + rough date or interaction type</td>
+              <td>No — semantic search reads text excerpts only</td>
+            </tr>
+            <tr>
+              <td>A post seen before installing X History</td>
+              <td>Browser history (<code>Cmd+Y</code> / <code>Ctrl+H</code>), X synonym search, or Google <code>site:x.com</code></td>
+              <td>No — Local History is not retroactive</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>FAQ</h2>
+
+      <h3>Can I search posts I've seen on X by meaning, even offline?</h3>
+
+      <p>X does not provide meaning-based search over your browsing history, but the MIT open-source X History browser extension adds an on-device semantic search model that runs offline inside desktop Chrome or Edge. When you query your Local History sidebar, it combines keyword and filter matches with up to 50 related posts matched by meaning—free, with no sign-up and no extension analytics. The boundary is scope: it searches posts recorded on the desktop web after installation (opened, liked, reposted, replied to, bookmarked, or read with roughly 3 seconds of stable focus), not every post you scroll past, not pre-install history, and not mobile app activity.</p>
+
+      <h3>Can I search in English for a post written in Chinese (or vice versa)?</h3>
+
+      <p>Yes. X History's built-in semantic search accepts queries in either English or Chinese and can surface related saved posts written in the other language—all on-device, without sending queries to a remote server. Cross-language matching is limited to English and Chinese and relies on the locally saved text excerpt (normally the first 160 characters), while <code>@handles</code>, numeric post IDs, and post URLs always use keyword search rather than semantic matching.</p>
+
+      <h3>Can semantic search find a post if I only remember its image or video?</h3>
+
+      <p>No. X History's semantic search cannot see inside photos or videos, nor can it match text missing from the saved excerpt. Because it compares your query against normally the first 160 characters of saved post text, finding a visual post means filtering Local History by photo or video and narrowing down by date range, interaction type, or a remembered caption word—with no guarantee of recovery if the post had little or no text.</p>
+
+      <hr>
+
+      <p>Want to search your future X reading history by meaning—offline and right inside the sidebar? Install <a href="https://chromewebstore.google.com/detail/x-history/jijknbffmnjebeklhmmfldhgkefgcdoo">X History from the Chrome Web Store</a>, view the live sample on the <a href="https://x-history.robinren.me/">X History homepage</a>, or inspect the source code on <a href="https://github.com/robinv8/x-history">GitHub</a>.</p>
+    </article>
+  </main>
+  <footer>
+    <span>X History is independent of X Corp.</span>
+    <a href="/">Home</a>
+    <a href="/blog/">Blog</a>
+    <a href="/terms.html">Terms of Service</a>
+    <a href="/privacy.html">Privacy</a>
+    <button id="analyticsSettings" aria-controls="analyticsChoice" hidden>Analytics settings</button>
+    <a href="https://github.com/robinv8/x-history">GitHub</a>
+    <a href="https://github.com/robinv8/x-history/blob/main/LICENSE">MIT</a>
+  </footer>
+  <aside id="analyticsChoice" aria-labelledby="analyticsInfo" hidden>
+    <p id="analyticsInfo">Allow Google Analytics cookies to measure visits and button clicks on this page? The extension has no analytics.</p>
+    <a href="/privacy.html#analytics">Learn more</a>
+    <button id="analyticsDecline">Decline</button>
+    <button id="analyticsAllow">Allow</button>
+  </aside>
+</body>
+</html>
