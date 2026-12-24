@@ -82,6 +82,7 @@ for (const reason of [401,403,"lapsed"]) {
     } else {
       await run("refresh");
     }
+    if (!packets.length) await run("enable","all");
     if (!packets.length) await run("sync");
     assert.equal(packets[0].changes.length,1);
     const change = packets[0].changes[0];

@@ -337,9 +337,18 @@ async function act(action, params = {}, silent = false) {
   if (action === "logout" && state.accounts.some(a=>a.pending) &&
       !confirm(t("Signing out discards pending sync changes for all X accounts on this device. Continue?", "退出将丢弃此设备上所有 X 账号的待同步更改。是否继续？"))) return;
   if (action === "disable" && state.pending &&
-      !confirm(t("Unsynced changes for this X account will be removed from the sync queue. Continue?", "此 X 账号还有未同步的更改，继续操作会丢弃待同步队列。是否继续？"))) return;
+      !confirm(t("Unsynced changes for this X account will be removed from the sync queue. Continue?", "此 X 账号还有未同步的更改，继续操作会丢弃待同步队列。是否继续？"))) {
+    render();
+    return;
+  }
   if (action === "erase" && !confirm(scopeLabel(state.scope)+"\n"+t("Permanently delete cloud history and stop sync on all devices? This cannot be undone. Local history stays on each device.", "永久删除云端历史并停止所有设备的同步？此操作无法撤销，各设备上的本地历史会保留。"))) return;
-  if (action === "disable" && !confirm(t("Stop syncing on this device? Existing cloud history stays in your account.", "停止当前设备的同步？已有云端记录将继续保留。"))) return;
+  if (action === "disable" && !confirm(t("Stop syncing on this device? Existing cloud history stays in your account.", "停止当前设备的同步？已有云端记录将继续保留。"))) {
+    render();
+    return;
+  }
+  if (action === "cloud-only" && !confirm(t(
+    "Clear local history for this X account and replace it with cloud history?",
+    "清空此 X 账号的本地历史，并用云端历史替换？"))) return;
   if (action === "resend") {
     action = "request";
     params = {email};

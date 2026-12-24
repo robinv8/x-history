@@ -154,19 +154,49 @@ async function setOptOut(scope, value) {
   else delete xhSyncOptOut[scope];
   await chrome.storage.local.set({xhSyncOptOut});
 }
+async function priorJournalOwners(scope) {
+  const owners = new Set();
+  const log = validScope(scope) ? await journal(scope) : null;
+  if (log?.owner) owners.add(log.owner);
+  for (const group of log?.deferred || []) if (group.owner) owners.add(group.owner);
+  return owners;
+}
 async function needsMergeConfirm(session, scope) {
   if (!session?.user?.id || !validScope(scope)) return false;
+  if (!(await XHistoryStorage.getAll(scope)).length) return false;
   const {xhLastProOwner} = await chrome.storage.local.get("xhLastProOwner");
-  if (!xhLastProOwner || xhLastProOwner === session.user.id) return false;
-  return (await XHistoryStorage.getAll(scope)).length > 0;
+  if (xhLastProOwner) return xhLastProOwner !== session.user.id;
+  const owners = await priorJournalOwners(scope);
+  if ([...owners].some(owner => owner !== session.user.id)) return true;
+  // Upgraded devices may have local history and no recorded Pro owner.
+  return true;
 }
 async function rememberProOwner(session) {
   if (session?.user?.id) await chrome.storage.local.set({xhLastProOwner: session.user.id});
 }
+async function preserveStoppedSync(scope) {
+  const { xhSyncOptOut = {} } = await chrome.storage.local.get("xhSyncOptOut");
+  const opt = { ...xhSyncOptOut };
+  let changed = false;
+  const scopes = validScope(scope)
+    ? [scope]
+    : (await XHistoryStorage.accounts()).map(account => account.id).filter(validScope);
+  for (const id of scopes) {
+    if (Object.hasOwn(opt, id)) continue;
+    const log = await journal(id);
+    if (log && (!log.mode || log.deferred?.length)) {
+      opt[id] = true;
+      changed = true;
+    }
+  }
+  if (changed) await chrome.storage.local.set({ xhSyncOptOut: opt });
+}
 async function maybeAutoSync(session) {
   if (!session?.plan?.pro || !session.user?.id) return;
   const scope = await xhCurrentAccount();
-  if (!scope || await optedOut(scope)) return;
+  if (!scope) return;
+  await preserveStoppedSync(scope);
+  if (await optedOut(scope)) return;
   const log = await journal(scope);
   if (log?.mode && log.owner === session.user.id) {
     await rememberProOwner(session);

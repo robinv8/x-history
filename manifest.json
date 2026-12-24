@@ -13,7 +13,7 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'"
   },
-  "action": { "default_title": "X History Pro" },
+  "action": { "default_title": "X History" },
   "options_page": "src/pro.html",
   "host_permissions": [
     "https://api.x-history.robinren.me/*",

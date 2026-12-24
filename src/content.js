@@ -2174,6 +2174,7 @@
   function syncCue(sync, lastSync, count) {
     const when = lastSync ? new Date(lastSync).toLocaleString() : "";
     if (sync === "syncing") return detectLang()==="zh" ? "同步中" : "Syncing";
+    if (sync === "off") return detectLang()==="zh" ? "同步已关闭" : "Sync off";
     if (sync === "paused") return detectLang()==="zh" ? "同步已暂停" : "Sync paused";
     if (sync === "synced") {
       const base = detectLang()==="zh" ? "已同步" : "Synced";
@@ -2198,8 +2199,8 @@
       claim: handle ? (zh ? `归入当前账号 @${handle}` : `Move to @${handle}`) : (zh ? "归入当前账号" : "Move to this account"),
       dismiss: zh ? "稍后" : "Not now",
       confirm: zh
-        ? "将这些旧版记录归入当前账号？如果此账号已开启 Pro 同步，这些帖子也会同步到云端。"
-        : "Move these older posts into the current account? If Pro sync is on for this account, the moved posts will sync too.",
+        ? `这些 1.3.1 旧版记录可能包含同一浏览器配置里其他 X 账号的帖子。全部归入${handle ? " @" + handle : "当前账号"}会把它们合并进该账号；如果此账号已开启 Pro 同步，这些帖子也会上传到云端。是否继续？`
+        : `This 1.3.1 archive may include posts from other X accounts used in this browser profile. Moving it into ${handle ? "@" + handle : "this account"} will merge all of those posts into that account, and upload them if Pro sync is enabled. Continue?`,
     };
   }
   async function renderLegacyBanner(page, current, hasArchive) {

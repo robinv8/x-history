@@ -70,19 +70,6 @@ function xhReadHistory(store) {
   return [];
 }
 
-function xhScopedAccountIds(data) {
-  const ids = new Set();
-  for (const key of Object.keys(data || {})) {
-    if (!key.startsWith("xHistory:")) continue;
-    const id = key.slice("xHistory:".length);
-    if (validScope(id)) ids.add(id);
-  }
-  for (const id of Object.keys(data?.xhAccounts || {})) {
-    if (validScope(id)) ids.add(id);
-  }
-  return ids;
-}
-
 function xhMergeItem(left, right) {
   const a = normalizeItem(left);
   const b = normalizeItem(right);

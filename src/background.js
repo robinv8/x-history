@@ -30,7 +30,11 @@ async function proBadge() {
     if (!scope || status !== "active") sync = "paused";
     else if (Object.keys(log.pending || {}).length) sync = "syncing";
     else sync = "synced";
-  } else if (status === "active") sync = "paused";
+  } else if (status === "active") {
+    let opted = false;
+    try { opted = !!(scope && typeof optedOut === "function" && await optedOut(scope)); } catch {}
+    sync = opted ? "off" : "paused";
+  }
   let localCount = 0;
   try { if (scope) localCount = (await XHistoryStorage.getAll(scope)).length; } catch {}
   return {
@@ -85,7 +89,8 @@ async function xhCurrentAccount() {
   for (const tab of tabs || []) {
     if (tab.discarded) continue;
     const id = await viewer(tab.id);
-    if (validScope(id)) ids.push(id);
+    if (!validScope(id)) return null;
+    ids.push(id);
   }
   if (!ids.length) return null;
   return ids.every(id => id === ids[0]) ? ids[0] : null;
@@ -228,6 +233,11 @@ chrome.webNavigation.onCompleted.addListener((details) => {
 chrome.webNavigation.onCommitted.addListener((details) => {
   if (details.frameId !== 0) return;
   notify(details.tabId, details.url, "committed");
+});
+
+chrome.runtime.onInstalled?.addListener(details => {
+  if (details?.reason === "update" && typeof preserveStoppedSync === "function")
+    preserveStoppedSync().catch(() => {});
 });
 
 let syncPushTimer;
