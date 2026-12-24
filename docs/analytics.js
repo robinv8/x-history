@@ -8,6 +8,7 @@
   const settings = document.getElementById("analyticsSettings");
   const allow = document.getElementById("analyticsAllow");
   const decline = document.getElementById("analyticsDecline");
+  if (!panel || !settings || !allow || !decline) return;
   let active = false;
   let loaded = false;
   let gtmLoaded = false;
@@ -89,9 +90,9 @@
   window.addEventListener("storage", e => {
     if (e.key === key || e.key === null) apply(e.newValue);
   });
-  document.getElementById("storeCta").addEventListener("click", () => event("store_click", { placement: "hero" }));
-  document.getElementById("storeCta2").addEventListener("click", () => event("store_click", { placement: "footer" }));
-  document.querySelector(".try").addEventListener("click", () => event("demo_click"));
+  document.getElementById("storeCta")?.addEventListener("click", () => event("store_click", { placement: "hero" }));
+  document.getElementById("storeCta2")?.addEventListener("click", () => event("store_click", { placement: "footer" }));
+  document.querySelector(".try")?.addEventListener("click", () => event("demo_click"));
 
   let choice;
   try { choice = localStorage.getItem(key); } catch {}

@@ -20,6 +20,7 @@
   <link rel="icon" sizes="16x16" href="/icons/icon16.png">
   <link rel="icon" sizes="48x48" href="/icons/icon48.png">
   <link rel="stylesheet" href="/landing.css">
+  <script defer src="/analytics.js"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -131,8 +132,15 @@
     <a href="/blog/">Blog</a>
     <a href="/terms.html">Terms of Service</a>
     <a href="/privacy.html">Privacy</a>
+    <button id="analyticsSettings" aria-controls="analyticsChoice" hidden>Analytics settings</button>
     <a href="https://github.com/robinv8/x-history">GitHub</a>
     <a href="https://github.com/robinv8/x-history/blob/main/LICENSE">MIT</a>
   </footer>
+  <aside id="analyticsChoice" aria-labelledby="analyticsInfo" hidden>
+    <p id="analyticsInfo">Allow Google Analytics cookies to measure visits and button clicks on this page? The extension has no analytics.</p>
+    <a href="/privacy.html#analytics">Learn more</a>
+    <button id="analyticsDecline">Decline</button>
+    <button id="analyticsAllow">Allow</button>
+  </aside>
 </body>
 </html>
