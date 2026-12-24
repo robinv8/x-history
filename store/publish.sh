@@ -52,6 +52,14 @@ need REFRESH_TOKEN
 VERSION="$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")"
 ZIP="$ROOT/dist/x-history-${VERSION}.zip"
 AUTO_PUBLISH="${AUTO_PUBLISH:-1}"
+# chrome-webstore-upload-cli@3 waits 0s by default and exits on uploadState IN_PROGRESS.
+# Large zips (the 1.5.1 package was ~82 MB) need the store to finish processing.
+# Flag unit is seconds. Override with CWS_MAX_AWAIT_IN_PROGRESS.
+CWS_MAX_AWAIT_IN_PROGRESS="${CWS_MAX_AWAIT_IN_PROGRESS:-300}"
+if [[ ! "$CWS_MAX_AWAIT_IN_PROGRESS" =~ ^[0-9]+$ ]]; then
+  echo "CWS_MAX_AWAIT_IN_PROGRESS must be a non-negative integer (seconds)." >&2
+  exit 2
+fi
 
 run_cli() {
   npx --yes chrome-webstore-upload-cli@3 "$@" \
@@ -85,7 +93,7 @@ fi
 
 python3 store/release.py check
 echo "→ Uploading $ZIP …"
-run_cli upload --source "$ZIP"
+run_cli upload --source "$ZIP" --max-await-in-progress "$CWS_MAX_AWAIT_IN_PROGRESS"
 
 if [[ "$UPLOAD_ONLY" -eq 1 ]]; then
   echo "Upload finished (not published). Set AUTO_PUBLISH=1 or run: ./store/publish.sh --publish-only"

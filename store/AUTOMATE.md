@@ -64,6 +64,8 @@ CLIENT_SECRET=xxx
 REFRESH_TOKEN=xxx
 # 可选：只上传不自动提交审核则设为 0
 AUTO_PUBLISH=1
+# 可选：商店处理大包时等待的秒数（CLI 默认 0，会因 IN_PROGRESS 立刻失败）
+CWS_MAX_AWAIT_IN_PROGRESS=300
 ```
 
 ---
@@ -79,7 +81,7 @@ AUTO_PUBLISH=1
 脚本会：
 
 1. 运行 `pack.sh` 生成 zip  
-2. 用 [chrome-webstore-upload-cli](https://github.com/fregante/chrome-webstore-upload-cli) 上传  
+2. 用 [chrome-webstore-upload-cli](https://github.com/fregante/chrome-webstore-upload-cli) 上传；若商店返回 `IN_PROGRESS`，默认最多等待 300 秒（可用 `CWS_MAX_AWAIT_IN_PROGRESS` 覆盖）  
 3. 若 `AUTO_PUBLISH=1`，再调用 publish 提交审核  
 
 也可以分步：
