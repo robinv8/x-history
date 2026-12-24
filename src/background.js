@@ -65,6 +65,34 @@ async function remember(id,handle) {
   xhAccounts[id] = handle || "";
   await chrome.storage.local.set({xhAccounts});
 }
+
+// 1.3.1 stored every visit under the bare xHistory key. On upgrade, a
+// single-account profile can own that library; multiple accounts cannot.
+async function migrateLegacy(id) {
+  if (!validScope(id)) return;
+  const data = await chrome.storage.local.get(null);
+  const legacy = xhReadHistory(data.xHistory).map(normalizeItem).filter(row => row.id);
+  if (!legacy.length) return;
+  const scoped = xhScopedAccountIds(data);
+  if (scoped.size > 1 || (scoped.size === 1 && !scoped.has(id))) return;
+  const merged = xhMergeHistory(await xhScoped(id).getAll(), legacy);
+  const journal = typeof xhEnqueueMigrated === "function"
+    ? await xhEnqueueMigrated(id, legacy.map(row => row.id))
+    : {};
+  try {
+    await chrome.storage.local.set({
+      ...journal,
+      [xhHistoryKey(id)]: { status: merged },
+      xHistoryFull: false,
+    });
+    await chrome.storage.local.remove("xHistory");
+  } catch (error) {
+    if (/quota|storage.*full/i.test(error.message)) {
+      await chrome.storage.local.set({ xHistoryFull: true });
+    }
+    throw error;
+  }
+}
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id) return;
   if (message?.type === "xh:pro-badge" && sender.tab && isXUrl(sender.url)) {
@@ -73,8 +101,10 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   }
   if (message?.type === "xh:account" && sender.tab && validScope(message.id)) {
     queueWrite(async()=>{
-      if (await viewer(sender.tab.id,sender.documentId)===message.id)
+      if (await viewer(sender.tab.id,sender.documentId)===message.id) {
         await remember(message.id,/^[a-z0-9_]{1,15}$/i.test(message.handle) ? message.handle : "");
+        await migrateLegacy(message.id);
+      }
     }).then(()=>respond({ok:true}),()=>respond({ok:false}));
     return true;
   }
@@ -110,6 +140,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         return null;
       await remember(scope);
     }
+    if (validScope(scope)) await migrateLegacy(scope);
     return store[method](...args);
   });
   result.then(
@@ -152,3 +183,12 @@ chrome.webNavigation.onCommitted.addListener((details) => {
   if (details.frameId !== 0) return;
   notify(details.tabId, details.url, "committed");
 });
+
+function migrateCurrentAccount() {
+  return queueWrite(async()=>{
+    const id = await xhCurrentAccount();
+    if (id) await migrateLegacy(id);
+  });
+}
+chrome.runtime.onInstalled?.addListener(()=>{ migrateCurrentAccount().catch(()=>{}); });
+chrome.runtime.onStartup?.addListener(()=>{ migrateCurrentAccount().catch(()=>{}); });

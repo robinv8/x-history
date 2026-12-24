@@ -26,25 +26,25 @@ Hosted on **GitHub Pages** (`docs/`) with custom domain via Cloudflare DNS.
 
 Filter by local visit date, exact @handle, photo or video, and source. Older entries gain media labels when revisited. Results load 50 at a time.
 
-## Multiple X accounts (1.5.0 release candidate)
+## Multiple X accounts
 
 The extension uses the numeric X ID in the sidebar account menu when available. If the ID is missing, it checks that the menu handle matches the profile link and uses the browser’s Cookie Store API to extract the numeric ID from the JavaScript-readable `twid` cookie. It reads no other cookies, never saves or sends the raw cookie value and requires no `cookies` extension permission.
 
 Local History follows the current account automatically. Switch accounts in X itself. Open the filters beside the search box to search all accounts or view the legacy archive. Reset filters to return to the current account. Pro settings still let you manage each account’s sync separately. Recording and uploads pause when the extension cannot identify the active X account.
 
-Earlier records without a verified owner stay in a separate archive. They are never automatically assigned to an X account or uploaded. Anyone using this browser profile can search all accounts. Use separate browser profiles for privacy on shared computers.
+When you upgrade from 1.3.1, earlier records live under the unscoped `xHistory` key. In 1.5.1, if this browser profile has history for at most one X account, those records are merged into the signed-in account and the legacy key is removed. If two or more X accounts already have local libraries or saved account IDs, the earlier records stay in the legacy archive so they are never mixed across accounts. Anyone using this browser profile can search all accounts. Use separate browser profiles for privacy on shared computers.
 
-## Pro in 1.5.0 (release candidate)
+## Pro
 
 Open **Pro** in Local History or click the toolbar icon. Sign in with an email code, then choose a monthly or yearly Creem subscription. Signing in and paying leave sync **off**. The service uses Cloudflare Workers, D1 and Email Service. See [Worker setup](worker/README.md) and [billing configuration](worker/BILLING.md). Use a separate browser profile and test data. The production API is deployed. Creem merchant verification is pending for the US$1.99 monthly and US$11.99 yearly plans, plus applicable tax.
 
-- Choose **New activity only** to upload activity from now on, including new visits to old posts. Choose **Include existing history** to add existing records. One Pro subscription covers multiple X accounts. Enable sync separately for each X account on each device. Both choices restore only the selected X account’s cloud history.
+- Choose **New activity only** to upload activity from now on, including new visits to old posts. Choose **Include existing history** to add existing records. One Pro subscription covers multiple X accounts. Enable sync separately for each X account on each device. Both choices restore only the selected X account’s cloud history. If 1.5.1 migrates 1.3.1 history into an account that already syncs with **Include existing history**, those migrated posts are queued for the next upload. **New activity only** leaves them local until you opt in to existing history.
 - The service processes the selected X account’s numeric ID, post IDs, authors, text excerpts, media types, timestamps and interaction tags. It reconstructs post links. No media files or avatar URLs are uploaded. Sync uses HTTPS and is **not end-to-end encrypted**.
 - The new `alarms` permission schedules background sync. Host permission for `https://api.x-history.robinren.me/*` allows account, billing and sync requests. The extension stores its login session in IndexedDB.
 - Deletions of synced entries propagate across devices for the same X account. Disabling sync or signing out retains local and cloud copies. Review local history before switching accounts. **Erase cloud history** stops sync for the selected library and preserves local copies. It does not cancel billing. Manage renewal separately in Creem.
 - Export cloud data as JSON before the scheduled cleanup following 30 days without renewal after the paid period ends. Local history stays available.
 
-## Local AI search (1.5.0 release candidate)
+## Local AI search
 
 In **Local History**, enter keywords or describe a post in English or Chinese. Keyword matches appear first. After a 300 ms pause, local search adds related posts to the same list. Press Enter to skip the delay. Handles, post IDs and links use keyword search only. Search follows the current X account and respects advanced filters. Clearing the query restores the previous category and date groups. No subscription or sign-in is required.
 
@@ -124,4 +124,4 @@ Enable **GitHub Pages** → branch `main` → `/docs`, custom domain `x-history.
 
 ## Version
 
-**1.5.0** (local development build)
+**1.5.1**

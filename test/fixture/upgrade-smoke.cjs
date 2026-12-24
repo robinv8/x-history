@@ -55,23 +55,31 @@ async function main() {
       assert.equal(await sw.evaluate(()=>typeof xhCurrentAccount),"function");
       await settings.close();
       await require("./x-device.cjs")(ctx,sw);
+      await sw.evaluate(async()=>{
+        for (let n=0;n<50;n++) {
+          const local = await chrome.storage.local.get(["xHistory","xHistory:123"]);
+          if (!local.xHistory && local["xHistory:123"]?.status?.some(row=>row.id==="111")) return;
+          await new Promise(resolve=>setTimeout(resolve,100));
+        }
+        throw Error("legacy history was not migrated");
+      });
       const page = ctx.pages().find(p=>p.url()==="https://x.com/home");
       page.setDefaultTimeout(6000);
       await page.evaluate(()=>{
         document.body.insertAdjacentHTML("beforeend","<main><div>Home</div></main>");
         location.hash="xh-history";
       });
-      await page.waitForSelector("#x-history-page .xh-empty");
-      assert.equal(await page.locator(".xh-cell").count(),0);
-      await page.click("[data-xh-toggle]");
-      await page.check("[data-xh-archive]");
+      await page.waitForSelector("#x-history-page .xh-cell");
       await page.getByText(record.title).waitFor();
+      assert.equal(await page.locator(".xh-cell").count(),1);
       const local = await sw.evaluate(()=>chrome.storage.local.get(["xHistory","xHistory:123"]));
-      assert.deepEqual(local,{xHistory:{status:[record]}});
+      assert.equal(local.xHistory,undefined);
+      assert.equal(local["xHistory:123"].status[0].id,record.id);
+      assert.equal(local["xHistory:123"].status[0].title,record.title);
       assert.equal(await sw.evaluate(async()=>!!(await sessionStore())),false);
       assert.deepEqual(requests,[]);
     });
-    console.log("Same-ID unpacked upgrade 1.3.1 to "+version+" preserved the legacy archive and kept it separate.");
+    console.log("Same-ID unpacked upgrade 1.3.1 to "+version+" migrated legacy history into the signed-in account.");
   } finally { fs.rmSync(temp,{recursive:true,force:true}); }
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

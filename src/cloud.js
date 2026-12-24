@@ -52,6 +52,19 @@ async function journal(scope) {
   const key = journalKey(scope);
   return (await chrome.storage.local.get(key))[key];
 }
+
+// After a single-account legacy merge, "all" mode must upload those rows.
+// "future" and "off" keep their existing consent boundary.
+async function xhEnqueueMigrated(scope, ids) {
+  const log = await journal(scope);
+  if (log?.mode !== "all") return {};
+  for (const id of ids) {
+    if (!/^\d{1,24}$/.test(id)) continue;
+    log.managed[id] = true;
+    mark(log, id, undefined);
+  }
+  return {[journalKey(scope)]: log};
+}
 async function journals() {
   const accounts = await XHistoryStorage.accounts();
   return Promise.all(accounts.filter(a=>validScope(a.id)).map(async a=>({...a,log:await journal(a.id)})));
