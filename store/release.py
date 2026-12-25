@@ -50,6 +50,7 @@ def sources():
         path = ROOT / name
         require(path.is_file() and path.resolve() == path, f"Missing or linked file: {name}")
     subprocess.run(["node", "scripts/prepare-semantic.mjs", "--check"], cwd=ROOT, check=True)
+    subprocess.run(["node", "scripts/scan-remote-code.mjs"], cwd=ROOT, check=True)
 
 
 def verify(path):

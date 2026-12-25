@@ -53,7 +53,7 @@ VERSION="$(python3 -c "import json; print(json.load(open('manifest.json'))['vers
 ZIP="$ROOT/dist/x-history-${VERSION}.zip"
 AUTO_PUBLISH="${AUTO_PUBLISH:-1}"
 # chrome-webstore-upload-cli@3 waits 0s by default and exits on uploadState IN_PROGRESS.
-# Large zips (the 1.5.1 package was ~82 MB) need the store to finish processing.
+# Large zips (the 1.5.2 package is ~82 MB) need the store to finish processing.
 # Flag unit is seconds. Override with CWS_MAX_AWAIT_IN_PROGRESS.
 CWS_MAX_AWAIT_IN_PROGRESS="${CWS_MAX_AWAIT_IN_PROGRESS:-300}"
 if [[ ! "$CWS_MAX_AWAIT_IN_PROGRESS" =~ ^[0-9]+$ ]]; then

@@ -1,10 +1,10 @@
-# X History 1.5.1 更新提审清单
+# X History 1.5.2 更新提审清单
 
 候选包含免费本地历史、多账号、本地 AI 搜索与可选付费 Pro。此清单不代表已部署、提交或发布。
 
 ## 1. 确认更新目标
 
-- [ ] 打开 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole/)，选择[现有 X History](https://chromewebstore.google.com/detail/jijknbffmnjebeklhmmfldhgkefgcdoo) 的更新入口。核对 ID 为 `jijknbffmnjebeklhmmfldhgkefgcdoo`，核对 1.5.1 高于该项目已上传的版本。不要新建项目或更换公钥。
+- [ ] 打开 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole/)，选择[现有 X History](https://chromewebstore.google.com/detail/jijknbffmnjebeklhmmfldhgkefgcdoo) 的更新入口。核对 ID 为 `jijknbffmnjebeklhmmfldhgkefgcdoo`，核对 1.5.2 高于该项目已上传的版本。不要新建项目或更换公钥。
 - [ ] 使用隔离配置和合成数据，在旧版上创建记录，原地升级同 ID 候选，验证归属不明的旧记录保留在独立归档，不自动分配或上传。不要卸载旧版来模拟升级，也不要在个人真实配置中覆盖安装。
 - [ ] 本地打包与商店发布分开执行。检查当前的 `.github/workflows/publish.yml` 和 `store/publish.sh`，准备阶段不要推送发布标签、触发发版或调用发布脚本。
 
@@ -27,11 +27,11 @@ node scripts/prepare-semantic.mjs --check
 node --test test/*.test.*
 bash store/pack.sh
 python3 store/release.py check
-unzip -l dist/x-history-1.5.1.zip
+unzip -l dist/x-history-1.5.2.zip
 ```
 
-- [ ] 检查 ZIP 内的 manifest 版本、公钥、生产主机、图标、Pro 页面、src/semantic/ 下的模型、分词器、运行时、许可与 NOTICE。校验打包后的扩展可加载，安装后无需下载代码或模型。排除开发密钥、账号、日志、测试数据和本地或预发布 API。
-- [ ] 仅使用 `dist/x-history-1.5.1.zip` 作为商店更新包。不要上传仓库、`dist/pro-local/` 或 `dist/pro-staging/`。后两者使用不同 ID，只供独立测试。
+- [ ] 检查 ZIP 内的 manifest 版本、公钥、生产主机、图标、Pro 页面、src/semantic/ 下的模型、分词器、运行时、许可与 NOTICE。`store/release.py` 会扫描打包文件，确认没有 jsDelivr 等远程脚本地址，也没有 `fetch` → `createObjectURL` → `import()` 的远程模块加载。校验打包后的扩展可加载，安装后无需下载代码或模型。排除开发密钥、账号、日志、测试数据和本地或预发布 API。
+- [ ] 仅使用 `dist/x-history-1.5.2.zip` 作为商店更新包。不要上传仓库、`dist/pro-local/` 或 `dist/pro-staging/`。后两者使用不同 ID，只供独立测试。
 
 ## 4. 功能回归与审核路径
 

@@ -1,4 +1,4 @@
-# X History 1.5.1 商店文案候选
+# X History 1.5.2 商店文案候选
 
 更新[现有项目](https://chromewebstore.google.com/detail/jijknbffmnjebeklhmmfldhgkefgcdoo)，ID 为 `jijknbffmnjebeklhmmfldhgkefgcdoo`。本文供提审准备，不表示已发布。提交前按 [PUBLISH.md](PUBLISH.md) 核实生产服务、结账条款、公开链接和免付费审核路径。
 

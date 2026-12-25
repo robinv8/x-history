@@ -17,11 +17,16 @@ async function load() {
   env.allowLocalModels = true;
   env.useBrowserCache = false;
   env.localModelPath = new URL("./", import.meta.url).href;
-  Object.assign(env.backends.onnx.wasm, {
+  const wasm = env.backends.onnx?.wasm;
+  if (!wasm) throw new Error("ONNX WASM backend missing");
+  Object.assign(wasm, {
     numThreads: 1,
     proxy: false,
     wasmPaths: assets,
   });
+  if (typeof wasm.wasmPaths !== "string" || !wasm.wasmPaths.startsWith(assets)) {
+    throw new Error("Non-local WASM path blocked");
+  }
   return pipeline("feature-extraction", "assets", {
     device: "wasm", dtype: "q8", local_files_only: true,
   });

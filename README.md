@@ -54,7 +54,7 @@ No search request, history or vector leaves the device through this feature. Sel
 
 ## Install (development)
 
-From a fresh clone, run `node scripts/prepare-semantic.mjs` once before loading the extension. This downloads pinned model and runtime assets (about 151 MiB unpacked) with curl and tar. They are excluded from Git. Verify them offline with `node scripts/prepare-semantic.mjs --check`. No runtime download or cloud fallback is used.
+From a fresh clone, run `node scripts/prepare-semantic.mjs` once before loading the extension. This downloads pinned model and runtime assets (about 151 MiB unpacked) with curl and tar, then patches the Transformers.js bundle so ONNX WASM loads only from packaged files. They are excluded from Git. Verify them offline with `node scripts/prepare-semantic.mjs --check`. No runtime download or cloud fallback is used.
 
 For an isolated test with synthetic records, run `node test/fixture/local-build.mjs` then `node test/fixture/semantic-smoke.cjs` with Playwright and a full Chromium binary (set `CHROME_PATH` if necessary).
 
@@ -124,4 +124,4 @@ Enable **GitHub Pages** → branch `main` → `/docs`, custom domain `x-history.
 
 ## Version
 
-**1.5.1**
+**1.5.2**
