@@ -8,6 +8,8 @@ https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2
 Transformers.js 3.8.1 by Hugging Face
 https://github.com/huggingface/transformers.js
 Apache License 2.0 (see assets/LICENSE)
+The packaged transformers.min.js is patched so ONNX WASM and the glue
+module load only from files inside this extension.
 
 ONNX Runtime Web, revision 89f8206ba4
 https://github.com/microsoft/onnxruntime
